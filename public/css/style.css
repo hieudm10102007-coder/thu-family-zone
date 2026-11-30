@@ -1,0 +1,504 @@
+/* ==========================================================================
+   Thù family's zone - Main Stylesheet
+   ========================================================================== */
+
+:root {
+  /* Core Palette - Warm & Cute Family Theme */
+  --bg-warm: #fdf6ec;
+  --bg-card-surface: #fffdf9;
+  --text-main: #2d241e;
+  --text-muted: #7a6a5d;
+  --border-warm: #e6d5c3;
+  --shadow-soft: 0 8px 20px rgba(45, 36, 30, 0.12);
+  --shadow-card: 0 4px 10px rgba(0, 0, 0, 0.18);
+
+  /* Brand & Action Colors */
+  --primary-orange: #ff7b54;
+  --primary-orange-hover: #ff6336;
+  --secondary-yellow: #ffb26b;
+  --accent-mint: #4ecdc4;
+  --danger-red: #e63946;
+
+  /* Tiến Lên Miền Nam Theme (Dark Green Felt) */
+  --tl-table-bg: #1e4d36;
+  --tl-table-radial: radial-gradient(circle at center, #296648 0%, #163a28 100%);
+  --tl-table-border: #5c3a21;
+  --tl-suit-red: #d92638;
+  --tl-suit-black: #1e2229;
+
+  /* Mèo Nổ Theme (Playful Orange / Purple) */
+  --mn-table-bg: #2e1a47;
+  --mn-table-radial: radial-gradient(circle at center, #46276b 0%, #231238 100%);
+  --mn-table-border: #ff7b54;
+  --mn-accent: #ff9f1c;
+
+  /* Card Dimensions (Desktop Default) */
+  --card-width: 92px;
+  --card-height: 132px;
+  --card-radius: 12px;
+  --card-overlap: -36px;
+  --card-font-rank: 1.25rem;
+  --card-font-suit: 1.5rem;
+
+  /* Animation Timings */
+  --anim-fast: 0.18s ease-out;
+  --anim-med: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Mobile Responsive Card Sizing */
+@media (max-width: 768px) {
+  :root {
+    --card-width: 64px;
+    --card-height: 94px;
+    --card-radius: 8px;
+    --card-overlap: -28px;
+    --card-font-rank: 0.95rem;
+    --card-font-suit: 1.15rem;
+  }
+}
+
+@media (max-width: 400px) {
+  :root {
+    --card-width: 54px;
+    --card-height: 80px;
+    --card-overlap: -24px;
+    --card-font-rank: 0.85rem;
+    --card-font-suit: 1rem;
+  }
+}
+
+/* Base Reset & Typography */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Nunito', 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-warm);
+  color: var(--text-main);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+/* ==========================================================================
+   Lobby, Status Bar, Game Log & Toast
+   ========================================================================== */
+
+.lobby {
+  max-width: 480px;
+  width: 92%;
+  margin: 2rem auto;
+  background: var(--bg-card-surface);
+  border: 3px solid var(--border-warm);
+  border-radius: 24px;
+  padding: 1.5rem;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.room-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-warm);
+  border: 2px dashed var(--primary-orange);
+  border-radius: 14px;
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+}
+
+.player-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  background: #ffffff;
+  border: 2px solid var(--border-warm);
+  border-radius: 14px;
+  font-weight: 700;
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  background: rgba(255, 253, 249, 0.92);
+  color: var(--text-main);
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.game-log {
+  background: rgba(20, 16, 14, 0.45);
+  color: #fffdf9;
+  border-radius: 12px;
+  padding: 0.55rem 0.75rem;
+  max-height: 110px;
+  overflow-y: auto;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.toast {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--text-main);
+  color: #ffffff;
+  padding: 0.65rem 1.25rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  box-shadow: var(--shadow-soft);
+  z-index: 200;
+  pointer-events: none;
+  text-align: center;
+  max-width: 90vw;
+}
+
+/* ==========================================================================
+   Game Table Themes
+   ========================================================================== */
+
+.game-table {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1rem;
+  position: relative;
+  transition: background 0.4s ease;
+}
+
+/* Tiến Lên Theme */
+.theme-tien-len .game-table {
+  background: var(--tl-table-radial);
+  border: 10px solid var(--tl-table-border);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.45);
+}
+
+/* Mèo Nổ Theme */
+.theme-meo-no .game-table {
+  background: var(--mn-table-radial);
+  border: 10px solid var(--mn-table-border);
+  box-shadow: inset 0 0 60px rgba(18, 6, 36, 0.6);
+}
+
+@media (max-width: 768px) {
+  .theme-tien-len .game-table,
+  .theme-meo-no .game-table {
+    border-width: 5px;
+    padding: 0.65rem;
+  }
+}
+
+/* ==========================================================================
+   Buttons & UI Controls
+   ========================================================================== */
+
+.btn {
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+  transition: transform var(--anim-fast), background-color var(--anim-fast), box-shadow var(--anim-fast);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-primary {
+  background-color: var(--primary-orange);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--primary-orange-hover);
+}
+
+.btn-secondary {
+  background-color: var(--bg-card-surface);
+  color: var(--text-main);
+  border: 2px solid var(--border-warm);
+}
+
+.btn-danger {
+  background-color: var(--danger-red);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Playing Cards & States
+   ========================================================================== */
+
+.hand-container {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 1.25rem 0.5rem 0.5rem;
+  min-height: calc(var(--card-height) + 32px);
+}
+
+.opponent-hand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0.35rem 0.5rem;
+}
+
+.opponent-hand .card-back {
+  width: calc(var(--card-width) * 0.68);
+  height: calc(var(--card-height) * 0.68);
+  cursor: default;
+}
+
+.opponent-hand .card-back + .card-back {
+  margin-left: calc(var(--card-overlap) * 0.75);
+}
+
+.card {
+  width: var(--card-width);
+  height: var(--card-height);
+  border-radius: var(--card-radius);
+  background-color: var(--bg-card-surface);
+  border: 2px solid #e2d9ce;
+  box-shadow: var(--shadow-card);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.4rem;
+  cursor: pointer;
+  transition: transform var(--anim-fast), box-shadow var(--anim-fast), border-color var(--anim-fast);
+  will-change: transform;
+}
+
+.hand-container .card + .card {
+  margin-left: var(--card-overlap);
+}
+
+/* Hover State (Desktop / Pointer devices) */
+@media (hover: hover) {
+  .hand-container .card:not(.is-disabled):not(.is-selected):hover {
+    transform: translateY(-12px) scale(1.03);
+    z-index: 15;
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.28);
+  }
+}
+
+/* Selected State (wins over hover) */
+.hand-container .card.is-selected,
+.hand-container .card.is-selected:hover {
+  transform: translateY(-22px);
+  border-color: var(--primary-orange);
+  box-shadow: 0 12px 24px rgba(255, 123, 84, 0.45);
+  z-index: 20;
+}
+
+/* Disabled / Unplayable State */
+.card.is-disabled {
+  filter: brightness(0.75) grayscale(0.25);
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Card Back Design */
+.card.card-back {
+  background: repeating-linear-gradient(
+    45deg,
+    #ff7b54,
+    #ff7b54 8px,
+    #ffb26b 8px,
+    #ffb26b 16px
+  );
+  border: 3px solid #ffffff;
+}
+
+.theme-tien-len .card.card-back {
+  background: repeating-linear-gradient(
+    45deg,
+    #2b5876,
+    #2b5876 8px,
+    #4e4376 8px,
+    #4e4376 16px
+  );
+}
+
+/* Tiến Lên Suit Colors */
+.card-red {
+  color: var(--tl-suit-red);
+}
+
+.card-black {
+  color: var(--tl-suit-black);
+}
+
+.card-corner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  font-weight: 800;
+  font-size: var(--card-font-rank);
+}
+
+.card-center-suit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: var(--card-font-suit);
+}
+
+/* Mèo Nổ Card Styling */
+.card-meo-no {
+  border-width: 3px;
+  text-align: center;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.card-meo-no .mn-icon {
+  font-size: calc(var(--card-font-suit) * 1.35);
+  line-height: 1;
+}
+
+.card-meo-no .mn-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+/* ==========================================================================
+   Animations (Deal, Play, Shake on Explode)
+   ========================================================================== */
+
+@keyframes cardDeal {
+  0% {
+    opacity: 0;
+    transform: translateY(-80px) scale(0.7) rotate(-8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes cardPlay {
+  0% {
+    opacity: 0.6;
+    transform: translateY(60px) scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes explodeShake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  15% { transform: translate(-10px, -6px) rotate(-3deg); }
+  30% { transform: translate(10px, 6px) rotate(3deg); }
+  45% { transform: translate(-12px, 4px) rotate(-2deg); }
+  60% { transform: translate(12px, -4px) rotate(2deg); }
+  75% { transform: translate(-6px, 2px) rotate(-1deg); }
+  90% { transform: translate(6px, -2px) rotate(1deg); }
+}
+
+.anim-deal {
+  animation: cardDeal var(--anim-med) backwards;
+}
+
+.anim-play {
+  animation: cardPlay 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+}
+
+.anim-explode {
+  animation: explodeShake 0.55s ease-in-out;
+  box-shadow: 0 0 35px rgba(230, 57, 70, 0.85) !important;
+}
+
+/* ==========================================================================
+   How-To-Play Modal ("Luật chơi")
+   ========================================================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(25, 18, 14, 0.65);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 100;
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-box {
+  background: var(--bg-card-surface);
+  border: 3px solid var(--border-warm);
+  border-radius: 20px;
+  max-width: 520px;
+  width: 100%;
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: 1.5rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.rules-section h3 {
+  color: var(--primary-orange);
+  margin-bottom: 0.5rem;
+  font-size: 1.2rem;
+}
+
+.rules-section ul {
+  padding-left: 1.25rem;
+  line-height: 1.55;
+  color: var(--text-main);
+  font-size: 0.95rem;
+}
+
+.rules-section li + li {
+  margin-top: 0.4rem;
+}

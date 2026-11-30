@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mèo nổ - Thù family's zone</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="theme-meo-no">
+  <div class="game-table">
+    <!-- Top Bar -->
+    <header class="status-bar">
+      <div>
+        <span id="room-badge">Phòng: ----</span> ·
+        <span id="deck-badge">Chồng rút: 0 lá</span>
+      </div>
+      <div id="turn-status">Đang kết nối...</div>
+      <div style="display: flex; gap: 0.4rem;">
+        <button type="button" class="btn btn-secondary" id="btn-copy-code" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">
+          Sao chép mã
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-open-rules" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">
+          Luật chơi
+        </button>
+        <button type="button" class="btn btn-danger" id="btn-leave" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">
+          Rời phòng
+        </button>
+      </div>
+    </header>
+
+    <!-- Opponent Hand -->
+    <section aria-label="Bài đối thủ" style="text-align: center;">
+      <div id="opponent-label" style="color: #fffdf9; font-weight: 700; font-size: 0.9rem; margin-bottom: 0.25rem;">
+        Đối thủ
+      </div>
+      <div id="opponent-hand" class="opponent-hand"></div>
+    </section>
+
+    <!-- Center Pile, Interactive Prompts & Logs -->
+    <section style="display: flex; flex-direction: column; align-items: center; gap: 0.65rem;">
+      <div style="display: flex; align-items: center; gap: 1.25rem;">
+        <div id="draw-pile-slot" style="text-align: center;"></div>
+        <div id="discard-pile-slot" style="text-align: center;"></div>
+      </div>
+
+      <!-- See the Future / Defuse Reinsert / Favor Prompts -->
+      <div id="action-banner" class="player-slot" hidden style="flex-direction: column; gap: 0.5rem; max-width: 480px; width: 100%;">
+        <div id="action-banner-text"></div>
+        <div id="action-banner-controls" style="display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center;"></div>
+      </div>
+
+      <!-- Lobby / End Round Ready Box -->
+      <div id="ready-panel" class="player-slot" style="gap: 1rem;">
+        <span id="ready-hint">Đang chờ người thứ 2 vào phòng...</span>
+        <button type="button" class="btn btn-primary" id="btn-ready">Sẵn sàng</button>
+      </div>
+
+      <div id="game-log" class="game-log" style="width: 100%; max-width: 560px;"></div>
+    </section>
+
+    <!-- Player Hand & Action Buttons -->
+    <section aria-label="Bài của bạn">
+      <div id="my-hand" class="hand-container"></div>
+      <div style="display: flex; justify-content: center; gap: 0.65rem; flex-wrap: wrap; margin-top: 0.35rem;">
+        <button type="button" class="btn btn-primary" id="btn-play-card" disabled>Đánh lá đã chọn</button>
+        <button type="button" class="btn btn-secondary" id="btn-draw-card" disabled>Rút bài</button>
+        <button type="button" class="btn btn-danger" id="btn-nope" hidden>🛑 Chặn Đứng!</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="rules-container"></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/meonno_client.js"></script>
+</body>
+</html>

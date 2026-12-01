@@ -59,9 +59,14 @@
     "mn_drawSafe": "📥 {player} rút 1 lá an toàn.",
     "mn_drewExploding": "💣 Ối! {player} rút trúng MÈO NỔ!",
     "mn_defused": "🧯 {player} đã dùng Gỡ Bom và giấu lại Mèo Nổ vào chồng bài!",
-    "mn_exploded": "💥 BÙM! {player} không có Gỡ Bom và đã nổ tung!",
+    "mn_lostLife": "💔 {player} không có Gỡ Bom nên mất 1 tim! Còn {lives} tim. Mèo Nổ bị nhét lại vào chồng rút.",
+    "mn_exploded": "💥 BÙM! {player} hết tim và nổ tung!",
     "mn_nope": "🛑 {player} tung Chặn Đứng, vô hiệu hóa hành động vừa rồi!",
     "mn_nopeNoped": "⚡ {player} dùng Chặn Đứng để phản lại lá Chặn Đứng trước đó!",
+    "mn_steal": "🦹 {player} cướp 1 lá bài ngẫu nhiên từ tay {opponent}!",
+    "mn_stealEmpty": "🦹 {player} định cướp bài nhưng {opponent} không còn lá nào!",
+    "mn_swapEnds": "🔃 {player} đảo lá trên cùng với lá dưới đáy chồng rút.",
+    "mn_heal": "💖 {player} hồi 1 tim! Hiện có {lives} tim.",
     "mn_win": "👑 {player} là người sống sót cuối cùng và chiến thắng!"
   }
 }

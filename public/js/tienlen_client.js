@@ -21,7 +21,47 @@ let roomCode = null;
 let latestState = null;
 const selectedCardIds = new Set();
 
+// ---- Trạng thái của lần render trước (để biết cái gì vừa thay đổi) ----
+let prevStatus = null;
+let prevTableKey = null;
+let prevTurnKey = null;
+let prevMyScore = null;
+let prevOppScore = null;
+
 const SUIT_ORDER = { S: 1, C: 2, D: 3, H: 4 };
+
+/* ==========================================================================
+   Tiện ích animation
+   ========================================================================== */
+
+// Chạy lại 1 animation CSS trên phần tử (xóa class -> reflow -> thêm lại)
+function replayAnim(el, cls) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+// Pháo giấy khi thắng ván
+function launchConfetti() {
+  const colors = ['#ff7b54', '#ffb26b', '#4ecdc4', '#ffd93d', '#e63946', '#ffffff'];
+  for (let i = 0; i < 70; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.left = `${Math.random() * 100}vw`;
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty('--dx', `${Math.random() * 200 - 100}px`);
+    p.style.setProperty('--rot', `${Math.random() * 900 + 360}deg`);
+    p.style.setProperty('--dur', `${1.8 + Math.random() * 1.6}s`);
+    p.style.animationDelay = `${Math.random() * 0.5}s`;
+    p.addEventListener('animationend', () => p.remove());
+    document.body.appendChild(p);
+  }
+}
+
+/* ==========================================================================
+   Khởi tạo
+   ========================================================================== */
 
 async function init() {
   ui = await loadUiText();
@@ -128,6 +168,22 @@ function bindSocketEvents() {
   });
 }
 
+/* ==========================================================================
+   Cập nhật nút Bỏ lượt / Đánh bài (không cần render lại cả bàn)
+   ========================================================================== */
+
+function updateActionButtons() {
+  if (!latestState) return;
+  const { status, gameState } = latestState;
+  const isMyTurn = status === 'playing' && gameState?.turnPlayerId === playerId;
+  document.getElementById('btn-pass').disabled = !(isMyTurn && gameState?.canPass);
+  document.getElementById('btn-play').disabled = !(isMyTurn && selectedCardIds.size > 0);
+}
+
+/* ==========================================================================
+   Render
+   ========================================================================== */
+
 function render() {
   if (!latestState) return;
 
@@ -135,9 +191,30 @@ function render() {
   const me = players.find((p) => p.id === playerId);
   const opponent = players.find((p) => p.id !== playerId);
 
-  document.getElementById('room-badge').textContent = `Phòng: ${latestState.roomCode}`;
-  document.getElementById('score-badge').textContent = `Điểm: ${me?.score ?? 0} - ${opponent?.score ?? 0}`;
+  // Ván vừa bắt đầu (từ sảnh / kết thúc -> đang chơi) => chạy hiệu ứng chia bài
+  const dealing = prevStatus !== null && prevStatus !== 'playing' && status === 'playing';
 
+  document.getElementById('room-badge').textContent = `Phòng: ${latestState.roomCode}`;
+
+  // ---- Điểm số (nảy lên khi thay đổi) + thắng/thua ----
+  const myScore = me?.score ?? 0;
+  const oppScore = opponent?.score ?? 0;
+  const scoreBadge = document.getElementById('score-badge');
+  scoreBadge.textContent = `Điểm: ${myScore} - ${oppScore}`;
+
+  if (prevMyScore !== null && (myScore !== prevMyScore || oppScore !== prevOppScore)) {
+    replayAnim(scoreBadge, 'anim-bump');
+    if (myScore > prevMyScore) {
+      launchConfetti();
+      showToast('Bạn thắng ván này! 🎉');
+    } else if (oppScore > prevOppScore) {
+      showToast('Đối thủ thắng ván này 😅');
+    }
+  }
+  prevMyScore = myScore;
+  prevOppScore = oppScore;
+
+  // ---- Bài đối thủ ----
   const oppLabel = document.getElementById('opponent-label');
   const oppHandEl = document.getElementById('opponent-hand');
   oppHandEl.innerHTML = '';
@@ -146,19 +223,27 @@ function render() {
     const count = gameState ? gameState.opponentCardCount : 0;
     oppLabel.textContent = `${opponent.name} (${formatTemplate(ui.status.cardsLeft, { count })})`;
     for (let i = 0; i < count; i++) {
-      oppHandEl.appendChild(createCardBackElement());
+      const back = createCardBackElement();
+      if (dealing) {
+        back.classList.add('anim-deal');
+        back.style.animationDelay = `${i * 60 + 30}ms`;
+      }
+      oppHandEl.appendChild(back);
     }
   } else {
     oppLabel.textContent = ui.status.waitingOpponent;
   }
 
-  // Ready panel visibility
+  // ---- Hộp "Sẵn sàng": chỉ hiện ở sảnh / khi hết ván ----
   const readyPanel = document.getElementById('ready-panel');
   const readyHint = document.getElementById('ready-hint');
   const readyBtn = document.getElementById('btn-ready');
 
   if (status === 'lobby' || status === 'ended') {
-    readyPanel.hidden = false;
+    if (readyPanel.hidden) {
+      readyPanel.hidden = false;
+      replayAnim(readyPanel, 'anim-pop');
+    }
     readyBtn.textContent = me?.ready ? ui.buttons.unready : ui.buttons.ready;
     if (!opponent) {
       readyHint.textContent = ui.status.waitingOpponent;
@@ -171,51 +256,71 @@ function render() {
     readyPanel.hidden = true;
   }
 
-  // Turn status
+  // ---- Trạng thái lượt ----
   const turnStatusEl = document.getElementById('turn-status');
+  let isMyTurnNow = false;
   if (status !== 'playing' || !gameState) {
     turnStatusEl.textContent = opponent ? ui.errors.needBothReady : ui.status.waitingOpponent;
   } else {
-    const isMyTurn = gameState.turnPlayerId === playerId;
-    turnStatusEl.textContent = isMyTurn ? ui.status.yourTurn : ui.status.opponentTurn;
+    isMyTurnNow = gameState.turnPlayerId === playerId;
+    turnStatusEl.textContent = isMyTurnNow ? ui.status.yourTurn : ui.status.opponentTurn;
+  }
+  turnStatusEl.classList.toggle('turn-mine', isMyTurnNow);
+
+  const turnKey = `${status}:${gameState?.turnPlayerId ?? ''}`;
+  if (turnKey !== prevTurnKey) {
+    replayAnim(turnStatusEl, 'anim-pop');
+    prevTurnKey = turnKey;
   }
 
-  // Center table cards
+  // ---- Bài giữa bàn: chỉ dựng lại + animation khi có lá mới ----
   const tableEl = document.getElementById('table-cards');
-  tableEl.innerHTML = '';
-  if (gameState && gameState.tableCards.length > 0) {
-    for (const c of gameState.tableCards) {
-      tableEl.appendChild(createTienLenCardElement(c, { animate: 'anim-play' }));
-    }
+  const tableCards = gameState?.tableCards || [];
+  const tableKey = tableCards.map((c) => `${c.rank}${c.suit}`).join(',');
+  if (tableKey !== prevTableKey) {
+    tableEl.innerHTML = '';
+    tableCards.forEach((c, i) => {
+      const el = createTienLenCardElement(c, {});
+      el.style.setProperty('--rot', `${((i * 7) % 5) - 2}deg`);
+      el.style.animationDelay = `${i * 50}ms`;
+      el.classList.add('anim-play');
+      tableEl.appendChild(el);
+    });
+    prevTableKey = tableKey;
   }
 
-  // My hand
+  // ---- Bài của mình ----
   const myHandEl = document.getElementById('my-hand');
   myHandEl.innerHTML = '';
   const myCards = gameState?.myHand || [];
 
-  // Clean stale selections
+  // Bỏ các lá đã chọn nhưng không còn trên tay
   const validIds = new Set(myCards.map((c) => `${c.rank}${c.suit}`));
   for (const id of [...selectedCardIds]) {
     if (!validIds.has(id)) selectedCardIds.delete(id);
   }
 
-  for (const card of myCards) {
+  myCards.forEach((card, i) => {
     const cid = `${card.rank}${card.suit}`;
-    const isSelected = selectedCardIds.has(cid);
-    const el = createTienLenCardElement(card, { selected: isSelected });
+    const el = createTienLenCardElement(card, { selected: selectedCardIds.has(cid) });
+
+    if (dealing) {
+      el.classList.add('anim-deal');
+      el.style.animationDelay = `${i * 60}ms`;
+    }
+
+    // Chỉ bật/tắt class, KHÔNG render lại => lá bài nhấc lên/hạ xuống mượt
     el.addEventListener('click', () => {
       if (selectedCardIds.has(cid)) selectedCardIds.delete(cid);
       else selectedCardIds.add(cid);
-      render();
+      el.classList.toggle('is-selected', selectedCardIds.has(cid));
+      updateActionButtons();
     });
     myHandEl.appendChild(el);
-  }
+  });
 
-  // Action buttons
-  const isMyTurn = status === 'playing' && gameState?.turnPlayerId === playerId;
-  document.getElementById('btn-pass').disabled = !(isMyTurn && gameState?.canPass);
-  document.getElementById('btn-play').disabled = !(isMyTurn && selectedCardIds.size > 0);
+  updateActionButtons();
+  prevStatus = status;
 }
 
 init();

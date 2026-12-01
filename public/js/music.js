@@ -145,6 +145,17 @@ audio.addEventListener('error', () => {
   playNext();
 });
 
+// Người chơi bấm ⏭ để chuyển sang bài kế tiếp
+function skipTrack() {
+  if (tracks.length === 0) return;
+  if (settings.muted) {
+    settings.muted = false;
+    saveSettings();
+  }
+  failCount = 0;
+  playNext();
+}
+
 /* ---------- Giao diện: nút 🎵 + thanh âm lượng ---------- */
 
 let btn = null;
@@ -195,7 +206,17 @@ function buildControls() {
   btn.style.cssText = 'padding: 0.35rem 0.75rem; font-size: 0.82rem;';
   btn.addEventListener('click', toggleMute);
 
-  wrap.append(slider, btn);
+  const nextBtn = document.createElement('button');
+  nextBtn.type = 'button';
+  nextBtn.id = 'btn-music-next';
+  nextBtn.className = 'btn btn-secondary';
+  nextBtn.style.cssText = 'padding: 0.35rem 0.75rem; font-size: 0.82rem;';
+  nextBtn.textContent = '⏭';
+  nextBtn.title = 'Bài tiếp theo';
+  nextBtn.setAttribute('aria-label', 'Bài tiếp theo');
+  nextBtn.addEventListener('click', skipTrack);
+
+  wrap.append(slider, btn, nextBtn);
   leave.parentElement.insertBefore(wrap, leave);
   updateButton();
 }

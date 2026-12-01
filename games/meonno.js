@@ -1,16 +1,27 @@
 /**
- * Mèo nổ (Exploding Kittens - 2-player house rules)
- * - Each player starts with 4 action cards + 1 Defuse (5 cards)
- * - Draw pile starts with remaining action cards + 1 Exploding Kitten + 2 Defuse
- * - Turn = play any number of action cards, then draw 1 card
- * - Skip ends 1 pending turn without drawing
- * - Attack ends all pending turns without drawing and passes extra turns
- * - Favor: opponent chooses 1 card from their hand to give
- * - See the Future: view top 3 cards
- * - Shuffle: shuffle draw pile
- * - Nope: cancels an action card within a 5 second window
- * - Defuse: insert Exploding Kitten back at an index in the draw pile
+ * Mèo nổ (Exploding Kittens - 2-player house rules, bản có TIM)
+ * - Mỗi người có STARTING_LIVES tim (mạng).
+ * - Mỗi người bắt đầu với 4 lá chức năng + 1 Gỡ Bom (5 lá).
+ * - Chồng rút gồm các lá còn lại + BOMBS_IN_PILE Mèo Nổ + 2 Gỡ Bom.
+ * - Lượt = đánh bao nhiêu lá chức năng tùy ý, rồi rút 1 lá.
+ * - Rút trúng Mèo Nổ:
+ *     + Có Gỡ Bom  -> gỡ bom, giấu lại vào chồng (không mất tim).
+ *     + Không có   -> mất 1 tim, bom được nhét lại ngẫu nhiên vào chồng,
+ *                     lượt kết thúc. Hết tim thì thua.
+ * - Skip: kết thúc 1 lượt mà không rút.
+ * - Attack: người kia phải đi thêm lượt.
+ * - Favor: đối thủ chọn 1 lá trên tay đưa cho mình.
+ * - See the Future: xem 3 lá trên cùng.
+ * - Shuffle: xáo chồng rút.
+ * - Nope: hủy 1 lá chức năng trong cửa sổ 5 giây.
+ * - Steal (MỚI): cướp 1 lá ngẫu nhiên từ tay đối thủ.
+ * - Swap Ends (MỚI): đảo lá trên cùng với lá dưới đáy chồng rút.
+ * - Heal (MỚI): hồi 1 tim (tối đa STARTING_LIVES).
  */
+
+// ===== Cân bằng ván chơi: chỉnh các số này cho vừa ý =====
+const STARTING_LIVES = 3;
+const BOMBS_IN_PILE = 3;
 
 const CARD_NAMES = {
   exploding_kitten: "Mèo Nổ",
@@ -20,7 +31,10 @@ const CARD_NAMES = {
   favor: "Xin Xỏ",
   shuffle: "Xáo Bài",
   see_the_future: "Tiên Tri",
-  nope: "Chặn Đứng"
+  nope: "Chặn Đứng",
+  steal: "Cướp Bài",
+  swap_ends: "Đảo Chồng",
+  heal: "Hồi Máu"
 };
 
 const NOPE_WINDOW_MS = 5000;
@@ -47,7 +61,10 @@ function buildActionPool() {
     favor: 4,
     shuffle: 4,
     see_the_future: 5,
-    nope: 5
+    nope: 5,
+    steal: 3,
+    swap_ends: 2,
+    heal: 3
   };
 
   const pool = [];
@@ -65,9 +82,13 @@ function createInitialState(players) {
   const pool = buildActionPool();
   const p0Hand = [...pool.slice(0, 4), makeCard("defuse")];
   const p1Hand = [...pool.slice(4, 8), makeCard("defuse")];
+
+  const bombs = [];
+  for (let i = 0; i < BOMBS_IN_PILE; i++) bombs.push(makeCard("exploding_kitten"));
+
   const drawPile = shuffleArray([
     ...pool.slice(8),
-    makeCard("exploding_kitten"),
+    ...bombs,
     makeCard("defuse"),
     makeCard("defuse")
   ]);
@@ -78,6 +99,10 @@ function createInitialState(players) {
       hands: {
         [players[0].id]: p0Hand,
         [players[1].id]: p1Hand
+      },
+      lives: {
+        [players[0].id]: STARTING_LIVES,
+        [players[1].id]: STARTING_LIVES
       },
       drawPile,
       discardPile: [],
@@ -174,6 +199,38 @@ function resolvePendingAction(state, hooks = {}) {
           opponent: opponent.name
         });
       }
+      break;
+    }
+
+    case "steal": {
+      const oppHand = state.hands[opponent.id];
+      state.phase = "playing";
+      if (oppHand.length === 0) {
+        hooks.onLog?.("mn_stealEmpty", { player: actor.name, opponent: opponent.name });
+      } else {
+        const index = Math.floor(Math.random() * oppHand.length);
+        const [stolen] = oppHand.splice(index, 1);
+        state.hands[actor.id].push(stolen);
+        hooks.onLog?.("mn_steal", { player: actor.name, opponent: opponent.name });
+      }
+      break;
+    }
+
+    case "swap_ends": {
+      state.phase = "playing";
+      state.privateFuture = {};
+      if (state.drawPile.length >= 2) {
+        const last = state.drawPile.length - 1;
+        [state.drawPile[0], state.drawPile[last]] = [state.drawPile[last], state.drawPile[0]];
+      }
+      hooks.onLog?.("mn_swapEnds", { player: actor.name });
+      break;
+    }
+
+    case "heal": {
+      state.phase = "playing";
+      state.lives[actor.id] = Math.min(STARTING_LIVES, (state.lives[actor.id] || 0) + 1);
+      hooks.onLog?.("mn_heal", { player: actor.name, lives: state.lives[actor.id] });
       break;
     }
 
@@ -314,6 +371,7 @@ function handleAction(state, playerId, payload, hooks = {}) {
       const hand = state.hands[playerId];
       const defuseIndex = hand.findIndex((card) => card.id === "defuse");
 
+      // Có Gỡ Bom: gỡ và tự chọn chỗ giấu lại (không mất tim)
       if (defuseIndex !== -1) {
         const [defuseCard] = hand.splice(defuseIndex, 1);
         state.discardPile.push(defuseCard);
@@ -323,7 +381,27 @@ function handleAction(state, playerId, payload, hooks = {}) {
         };
       }
 
+      // Không có Gỡ Bom: mất 1 tim
       state.discardPile.push(drawn);
+      state.lives[playerId] = (state.lives[playerId] || 1) - 1;
+
+      if (state.lives[playerId] > 0) {
+        // Bom quay lại chồng rút ở vị trí ngẫu nhiên, lượt kết thúc
+        const position = Math.floor(Math.random() * (state.drawPile.length + 1));
+        state.drawPile.splice(position, 0, makeCard("exploding_kitten"));
+        advanceAfterTurnComplete(state);
+        return {
+          logs: [
+            { key: "mn_drewExploding", params: { player: player.name } },
+            {
+              key: "mn_lostLife",
+              params: { player: player.name, lives: state.lives[playerId] }
+            }
+          ]
+        };
+      }
+
+      // Hết tim: thua ván
       state.phase = "ended";
       state.winnerId = opponent.id;
       return {
@@ -357,6 +435,9 @@ function getPublicState(state, viewerId) {
     opponentCardCount: opponent
       ? (state.hands[opponent.id] || []).length
       : 0,
+    myLives: state.lives?.[viewerId] ?? STARTING_LIVES,
+    opponentLives: opponent ? (state.lives?.[opponent.id] ?? STARTING_LIVES) : STARTING_LIVES,
+    maxLives: STARTING_LIVES,
     drawPileCount: state.drawPile.length,
     topDiscard: state.discardPile[state.discardPile.length - 1] || null,
     turnPlayerId: state.turnPlayerId,

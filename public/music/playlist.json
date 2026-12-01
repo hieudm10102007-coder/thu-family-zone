@@ -1,6 +1,12 @@
 [
-  { "title": "Tên bài 1", "file": "/music/bai-1.mp3" },
-  { "title": "Tên bài 2", "file": "/music/bai-2.mp3" },
-  { "title": "Tên bài 3", "file": "/music/bai-3.mp3" },
-  { "title": "Tên bài 4", "file": "/music/bai-4.mp3" }
+  { "title": "5 Seconds of Summer - Teeth", "file": "/music/5sos-teeth.mp3" },
+  { "title": "Ava Max - Kings & Queens", "file": "/music/ava-max-kings-queens.mp3" },
+  { "title": "Sia - Cheap Thrills", "file": "/music/sia-cheap-thrills.mp3" },
+  { "title": "JVKE - golden hour", "file": "/music/jvke-golden-hour.mp3" },
+  { "title": "Hngle - Tìm em", "file": "/music/hngle-tim-em.mp3" },
+  { "title": "Low G - In Love", "file": "/music/low-g-in-love.mp3" },
+  { "title": "Hẹn Gặp Em Dưới Ánh Trăng", "file": "/music/hen-gap-em-duoi-anh-trang.mp3" },
+  { "title": "Taylor Swift - Love Story", "file": "/music/taylor-swift-love-story.mp3" },
+  { "title": "Beauty And A Beat", "file": "/music/beauty-and-a-beat.mp3" },
+  { "title": "SECRET - Tinh Hà", "file": "/music/secret-say-hi.mp3" }
 ]

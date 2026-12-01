@@ -763,3 +763,79 @@ body {
 .hand-container .card-meo-no.is-disabled:hover {
   transform: none;
 }
+/* ==========================================================================
+   DÁN VÀO CUỐI public/css/style.css
+   Nền đẹp cho SẢNH CHÍNH (trang index). Không đụng tới bàn chơi Tiến lên /
+   Mèo nổ vì các trang đó có class theme-tien-len / theme-meo-no trên <body>.
+   ========================================================================== */
+
+body:not(.theme-tien-len):not(.theme-meo-no) {
+  background:
+    radial-gradient(900px 600px at 12% 8%,  rgba(255, 178, 107, 0.45), transparent 60%),
+    radial-gradient(800px 600px at 90% 15%, rgba(78, 205, 196, 0.28),  transparent 60%),
+    radial-gradient(900px 700px at 80% 95%, rgba(255, 123, 84, 0.30),  transparent 60%),
+    radial-gradient(700px 500px at 5% 90%,  rgba(255, 217, 61, 0.28),  transparent 60%),
+    linear-gradient(160deg, #fff7ea 0%, #fdeedd 55%, #fbe3cf 100%);
+  background-attachment: fixed;
+  position: relative;
+}
+
+/* Lớp họa tiết 4 chất bài, trôi chậm theo đường chéo */
+body:not(.theme-tien-len):not(.theme-meo-no)::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'><g font-family='Arial,sans-serif' font-weight='700'><text x='14' y='46' font-size='34' fill='%23ff7b54' fill-opacity='.30' transform='rotate(-12 14 46)'>♥</text><text x='104' y='38' font-size='28' fill='%232d241e' fill-opacity='.14' transform='rotate(10 104 38)'>♠</text><text x='60' y='112' font-size='38' fill='%23ffb26b' fill-opacity='.45' transform='rotate(8 60 112)'>♦</text><text x='132' y='128' font-size='30' fill='%234ecdc4' fill-opacity='.38' transform='rotate(-8 132 128)'>♣</text><text x='10' y='160' font-size='24' fill='%232d241e' fill-opacity='.12' transform='rotate(14 10 160)'>♣</text><text x='96' y='172' font-size='22' fill='%23ff7b54' fill-opacity='.28'>♦</text></g></svg>");
+  background-size: 180px 180px;
+  animation: lobbyDrift 60s linear infinite;
+}
+
+@keyframes lobbyDrift {
+  from { background-position: 0 0; }
+  to   { background-position: 180px 180px; }
+}
+
+/* Vầng sáng ấm phía sau khung đăng nhập, thở nhẹ */
+body:not(.theme-tien-len):not(.theme-meo-no)::after {
+  content: '';
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  width: min(760px, 120vw);
+  height: min(760px, 120vw);
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 65%);
+  animation: lobbyGlow 6s ease-in-out infinite;
+}
+
+@keyframes lobbyGlow {
+  0%, 100% { opacity: 0.75; transform: translate(-50%, -50%) scale(1); }
+  50%      { opacity: 1;    transform: translate(-50%, -50%) scale(1.06); }
+}
+
+/* Khung sảnh nằm trên nền, có hiệu ứng xuất hiện + nổi nhẹ */
+body:not(.theme-tien-len):not(.theme-meo-no) .lobby {
+  position: relative;
+  z-index: 1;
+  backdrop-filter: blur(6px);
+  background: rgba(255, 253, 249, 0.92);
+  box-shadow:
+    0 20px 50px rgba(255, 123, 84, 0.18),
+    0 6px 16px rgba(45, 36, 30, 0.10);
+  animation: lobbyEnter 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes lobbyEnter {
+  from { opacity: 0; transform: translateY(24px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Tiêu đề / nút trong sảnh có chút sống động */
+body:not(.theme-tien-len):not(.theme-meo-no) .lobby h1 {
+  text-shadow: 0 2px 0 rgba(255, 123, 84, 0.18);
+}

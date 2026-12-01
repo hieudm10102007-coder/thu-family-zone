@@ -144,9 +144,10 @@ test("twelve same-color cards qualify, eleven do not", () => {
     (c) => c.suit === "S" || c.suit === "C"
   );
 
-  // Three quads give 12 black cards without a dragon, five-pair run, or six pairs.
+  // 12 black cards (spades 3..K plus the black 2), no dragon (no A), no pairs run.
   const positive = [
-    ...blackCards.filter((c) => [3, 7, 11].includes(c.rank)),
+    ...Array.from({ length: 11 }, (_, index) => card(index + 3, "S")),
+    card(15, "C"),
     card(15, "D")
   ];
 

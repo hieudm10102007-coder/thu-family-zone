@@ -41,8 +41,7 @@ function stateWith(hands, turnPlayerId = "a") {
 
 function findSeed(predicate) {
   for (let seed = 1; seed < 10000; seed++) {
-    const random = seededRandom(seed);
-    const dealt = rules.deal(["a", "b"], random);
+    const dealt = rules.deal(["a", "b"], seededRandom(seed));
     if (predicate(dealt)) return seed;
   }
   throw new Error("No deterministic seed found");
@@ -58,9 +57,11 @@ function withFixedDeal(hands, callback) {
   }
 }
 
-function handWithRanks(ranks, extraCards = []) {
-  const cards = ranks.map((rank, index) => card(rank, ["S", "C", "D", "H"][index % 4]));
-  return [...cards, ...extraCards];
+function handWithRanks(ranks, extras = []) {
+  return [
+    ...ranks.map((rank, index) => card(rank, ["S", "C", "D", "H"][index % 4])),
+    ...extras
+  ];
 }
 
 test("first leader is the holder of the lowest dealt card, even without 3 of spades", () => {
@@ -139,22 +140,26 @@ test("sảnh rồng needs ranks 3 through A", () => {
 });
 
 test("twelve same-color cards qualify, eleven do not", () => {
-  const blackDeckCards = rules.createDeck().filter(
+  const blackCards = rules.createDeck().filter(
     (c) => c.suit === "S" || c.suit === "C"
   );
-  const redDeckCards = rules.createDeck().filter(
-    (c) => c.suit === "D" || c.suit === "H"
-  );
 
-  assert.equal(rules.hasToiTrang([
-    ...blackDeckCards.slice(0, 12),
-    redDeckCards[0]
-  ]), true);
+  // Three quads give 12 black cards without a dragon, five-pair run, or six pairs.
+  const positive = [
+    ...blackCards.filter((c) => [3, 7, 11].includes(c.rank)),
+    card(15, "D")
+  ];
 
-  assert.equal(rules.hasToiTrang([
-    ...blackDeckCards.slice(0, 11),
-    ...redDeckCards.slice(0, 2)
-  ]), false);
+  // Eleven spades of ranks 3..K plus the two red 2s.
+  const negative = [
+    ...Array.from({ length: 11 }, (_, index) => card(index + 3, "S")),
+    card(15, "D"),
+    card(15, "H")
+  ];
+
+  assert.equal(positive.length, 13);
+  assert.equal(rules.hasToiTrang(positive), true);
+  assert.equal(rules.hasToiTrang(negative), false);
 });
 
 test("tới trắng awards 26 points and updates the previous winner", () => {

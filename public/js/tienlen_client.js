@@ -11,6 +11,7 @@ import {
   createTienLenCardElement,
   createCardBackElement
 } from './tien_len_render.js';
+import { initMusic } from './music.js';
 
 const socket = io();
 const playerId = getOrCreatePlayerId();
@@ -66,6 +67,7 @@ function launchConfetti() {
 async function init() {
   ui = await loadUiText();
   await initRulesModal();
+  initMusic(); // nhạc nền (không chặn việc vào phòng)
 
   const params = new URLSearchParams(window.location.search);
   const action = params.get('action');

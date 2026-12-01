@@ -1,215 +1,244 @@
 "use strict";
 
-const rules = require("./tienlen");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const rules = require("../games/tienlen");
+const game = require("../games/tienlen_game");
 
-function lowestDealtCard(hands, playerIds) {
-  let lowestCard = null;
-  let lowestOwner = null;
+const players = [
+  { id: "a", name: "A" },
+  { id: "b", name: "B" }
+];
 
-  for (const playerId of playerIds) {
-    for (const card of hands[playerId]) {
-      if (!lowestCard || rules.compareCards(card, lowestCard) < 0) {
-        lowestCard = card;
-        lowestOwner = playerId;
-      }
-    }
-  }
-
-  return lowestOwner;
+function card(rank, suit) {
+  return { rank, suit };
 }
 
-function makeState(players, options, dealt) {
-  const ids = players.map((player) => player.id);
-  const previousToiTrangPlayer = options.previousToiTrangPlayer || null;
-  const eligibleInstantWinner = ids.find(
-    (id) => id !== previousToiTrangPlayer && rules.hasToiTrang(dealt.hands[id])
-  );
+function seededRandom(seed) {
+  let value = seed >>> 0;
+  return () => {
+    value = (value * 1664525 + 1013904223) >>> 0;
+    return value / 0x100000000;
+  };
+}
 
-  const scores = { ...(options.scores || {}) };
-  let leaderId = eligibleInstantWinner ||
-    (options.previousWinnerId && ids.includes(options.previousWinnerId)
-      ? options.previousWinnerId
-      : lowestDealtCard(dealt.hands, ids));
-
-  const state = {
-    players: players.map(({ id, name }) => ({ id, name })),
-    hands: dealt.hands,
-    turnPlayerId: leaderId,
-    leaderId,
+function stateWith(hands, turnPlayerId = "a") {
+  return {
+    players,
+    hands,
+    turnPlayerId,
+    leaderId: turnPlayerId,
     tableCards: [],
     tableCombo: null,
     lastPlayPlayerId: null,
     winnerId: null,
-    previousWinnerId: options.previousWinnerId || null,
-    previousToiTrangPlayer,
-    scores,
+    previousWinnerId: null,
+    previousToiTrangPlayer: null,
+    scores: {},
     status: "playing"
   };
-
-  if (eligibleInstantWinner) {
-    const winner = players.find((player) => player.id === eligibleInstantWinner);
-    state.winnerId = eligibleInstantWinner;
-    state.previousWinnerId = eligibleInstantWinner;
-    state.previousToiTrangPlayer = eligibleInstantWinner;
-    state.status = "ended";
-    state.scores[eligibleInstantWinner] =
-      (state.scores[eligibleInstantWinner] || 0) + rules.TOI_TRANG_POINTS;
-
-    return {
-      state,
-      logs: [
-        { key: "tl_instantWin", params: { player: winner.name } },
-        { key: "tl_scoreUpdate", params: {
-          player: winner.name,
-          score: state.scores[eligibleInstantWinner]
-        } }
-      ]
-    };
-  }
-
-  return { state, logs: [] };
 }
 
-function createInitialState(players, options = {}) {
-  if (!Array.isArray(players) || players.length !== 2) {
-    throw new Error("Tiến lên requires exactly two players");
+function findSeed(predicate) {
+  for (let seed = 1; seed < 10000; seed++) {
+    const dealt = rules.deal(["a", "b"], seededRandom(seed));
+    if (predicate(dealt)) return seed;
   }
+  throw new Error("No deterministic seed found");
+}
 
-  const dealt = rules.deal(
-    players.map((player) => player.id),
-    options.random || Math.random
+function withFixedDeal(hands, callback) {
+  const original = rules.deal;
+  rules.deal = () => ({ hands, remainingDeck: [] });
+  try {
+    callback();
+  } finally {
+    rules.deal = original;
+  }
+}
+
+function handWithRanks(ranks, extras = []) {
+  return [
+    ...ranks.map((rank, index) => card(rank, ["S", "C", "D", "H"][index % 4])),
+    ...extras
+  ];
+}
+
+test("first leader is the holder of the lowest dealt card, even without 3 of spades", () => {
+  const seed = findSeed((dealt) =>
+    !dealt.hands.a.some((c) => c.rank === 3 && c.suit === "S") &&
+    !dealt.hands.b.some((c) => c.rank === 3 && c.suit === "S")
   );
-  return makeState(players, options, dealt);
-}
+  const dealt = rules.deal(["a", "b"], seededRandom(seed));
+  const all = [
+    ...dealt.hands.a.map((c) => ({ playerId: "a", card: c })),
+    ...dealt.hands.b.map((c) => ({ playerId: "b", card: c }))
+  ].sort((x, y) => rules.compareCards(x.card, y.card));
 
-function getPublicState(state, viewerId) {
-  const opponent = state.players.find((player) => player.id !== viewerId);
-  const myHand = state.hands[viewerId] || [];
+  const created = game.createInitialState(players, { random: seededRandom(seed) });
+  assert.equal(created.state.turnPlayerId, all[0].playerId);
+});
 
-  return {
-    myHand,
-    opponentCardCount: opponent ? (state.hands[opponent.id] || []).length : 0,
-    turnPlayerId: state.turnPlayerId,
-    tableCards: state.tableCards,
-    canPass: Boolean(
-      state.status === "playing" &&
-      state.tableCombo &&
-      state.lastPlayPlayerId !== viewerId &&
-      state.turnPlayerId === viewerId
+test("a player who passed cannot act after the pass clears the two-player round", () => {
+  const state = stateWith({
+    a: [card(4, "S"), card(5, "S")],
+    b: [card(6, "S"), card(7, "S")]
+  });
+  state.tableCombo = { type: "single", length: 1, mainRank: 3, mainSuit: "S" };
+  state.tableCards = [card(3, "S")];
+  state.lastPlayPlayerId = "a";
+  state.turnPlayerId = "b";
+
+  game.handleAction(state, "b", { type: "pass" });
+  assert.equal(state.tableCombo, null);
+  assert.equal(state.turnPlayerId, "a");
+  assert.equal(game.handleAction(state, "b", {
+    type: "play",
+    cards: [card(6, "S")]
+  }).error, "notYourTurn");
+});
+
+test("a pass clears the table and lets the last player lead", () => {
+  const state = stateWith({
+    a: [card(4, "S"), card(5, "S")],
+    b: [card(6, "S"), card(7, "S")]
+  });
+  state.tableCombo = { type: "single", length: 1, mainRank: 3, mainSuit: "S" };
+  state.tableCards = [card(3, "S")];
+  state.lastPlayPlayerId = "a";
+  state.turnPlayerId = "b";
+
+  const result = game.handleAction(state, "b", { type: "pass" });
+  assert.equal(result.error, undefined);
+  assert.equal(state.turnPlayerId, "a");
+  assert.deepEqual(state.tableCards, []);
+  assert.equal(state.tableCombo, null);
+  assert.equal(state.lastPlayPlayerId, null);
+});
+
+test("leader cannot pass when the table is empty", () => {
+  const state = stateWith({
+    a: [card(3, "S")],
+    b: [card(4, "S")]
+  });
+
+  assert.equal(game.handleAction(state, "a", { type: "pass" }).error, "invalidMove");
+});
+
+test("sảnh rồng needs ranks 3 through A", () => {
+  const dragon = handWithRanks(
+    Array.from({ length: 12 }, (_, index) => index + 3),
+    [card(15, "S")]
+  );
+  const notDragon = handWithRanks(
+    Array.from({ length: 11 }, (_, index) => index + 3),
+    [card(15, "S"), card(15, "C")]
+  );
+
+  assert.equal(rules.hasToiTrang(dragon), true);
+  assert.equal(rules.hasToiTrang(notDragon), false);
+});
+
+test("twelve same-color cards qualify, eleven do not", () => {
+  const blackCards = rules.createDeck().filter(
+    (c) => c.suit === "S" || c.suit === "C"
+  );
+
+  // Three quads give 12 black cards without a dragon, five-pair run, or six pairs.
+  const positive = [
+    ...blackCards.filter((c) => [3, 7, 11].includes(c.rank)),
+    card(15, "D")
+  ];
+
+  // Eleven spades of ranks 3..K plus the two red 2s.
+  const negative = [
+    ...Array.from({ length: 11 }, (_, index) => card(index + 3, "S")),
+    card(15, "D"),
+    card(15, "H")
+  ];
+
+  assert.equal(positive.length, 13);
+  assert.equal(rules.hasToiTrang(positive), true);
+  assert.equal(rules.hasToiTrang(negative), false);
+});
+
+test("tới trắng awards 26 points and updates the previous winner", () => {
+  const hands = {
+    a: handWithRanks(
+      Array.from({ length: 12 }, (_, index) => index + 3),
+      [card(15, "S")]
     ),
-    winnerId: state.winnerId,
-    scores: { ...state.scores }
+    b: rules.createDeck().slice(0, 13)
   };
-}
 
-function finishGame(state, winnerId) {
-  state.winnerId = winnerId;
-  state.status = "ended";
-  state.previousWinnerId = winnerId;
+  withFixedDeal(hands, () => {
+    const created = game.createInitialState(players, {
+      scores: { a: 5 },
+      random: seededRandom(10)
+    });
+    assert.equal(created.state.winnerId, "a");
+    assert.equal(created.state.scores.a, 31);
+    assert.equal(created.state.previousWinnerId, "a");
+    assert.equal(created.state.previousToiTrangPlayer, "a");
+    assert.equal(created.logs[0].key, "tl_instantWin");
+  });
+});
 
-  const winner = state.players.find((player) => player.id === winnerId);
-  const loser = state.players.find((player) => player.id !== winnerId);
-  const loserHand = state.hands[loser.id];
-  const isCong = loserHand.length === 13;
-  const penalty = rules.calculatePenalty(loserHand, isCong);
-
-  state.scores[winnerId] = (state.scores[winnerId] || 0) + penalty;
-
-  const logs = [];
-  if (rules.hasThoi(loserHand)) {
-    logs.push({ key: "tl_thoi", params: { player: loser.name } });
-  }
-  if (isCong) {
-    logs.push({ key: "tl_cong", params: { player: loser.name } });
-  }
-  logs.push(
-    { key: "tl_win", params: { player: winner.name } },
-    {
-      key: "tl_scoreUpdate",
-      params: { player: winner.name, score: state.scores[winnerId] }
-    }
-  );
-
-  return {
-    logs,
-    roundOver: {
-      winnerId,
-      scoreDelta: { [winnerId]: penalty, [loser.id]: 0 }
-    }
+test("a player cannot win by tới trắng twice in a row", () => {
+  const hands = {
+    a: handWithRanks(
+      Array.from({ length: 12 }, (_, index) => index + 3),
+      [card(15, "S")]
+    ),
+    b: rules.createDeck().slice(0, 13)
   };
-}
 
-function handleAction(state, playerId, payload, hooks = {}) {
-  if (!payload || typeof payload.type !== "string") return { error: "invalidMove" };
+  withFixedDeal(hands, () => {
+    const created = game.createInitialState(players, {
+      previousToiTrangPlayer: "a",
+      random: seededRandom(11)
+    });
+    assert.equal(created.state.status, "playing");
+    assert.equal(created.state.winnerId, null);
+  });
+});
 
-  if (payload.type === "rematch") return { error: "invalidMove" };
-  if (state.status !== "playing") return { error: "invalidMove" };
-  if (!state.players.some((player) => player.id === playerId)) {
-    return { error: "invalidMove" };
-  }
-  if (state.turnPlayerId !== playerId) return { error: "notYourTurn" };
+test("three-pair and four-pair runs add their thối penalties", () => {
+  const threeRun = [
+    card(3, "S"), card(3, "C"),
+    card(4, "S"), card(4, "C"),
+    card(5, "S"), card(5, "C")
+  ];
+  const fourRun = [...threeRun, card(6, "S"), card(6, "C")];
 
-  if (payload.type === "pass") {
-    // On a two-player table, only the player facing the last play can pass.
-    // That pass clears the table and hands the lead back to the last player.
-    if (!state.tableCombo || !state.lastPlayPlayerId ||
-        state.lastPlayPlayerId === playerId) {
-      return { error: "invalidMove" };
-    }
+  assert.equal(rules.calculatePenalty(threeRun), 10);
+  assert.equal(rules.calculatePenalty(fourRun), 16);
+});
 
-    const nextLeader = state.lastPlayPlayerId;
-    state.tableCards = [];
-    state.tableCombo = null;
-    state.lastPlayPlayerId = null;
-    state.turnPlayerId = nextLeader;
-    state.leaderId = nextLeader;
-    hooks.onStateChange?.();
-    return { logs: [] };
-  }
+test("black and red 2s have different thối points", () => {
+  assert.equal(rules.calculatePenalty([card(15, "S")]), 2);
+  assert.equal(rules.calculatePenalty([card(15, "H")]), 3);
+});
 
-  if (payload.type !== "play") return { error: "invalidMove" };
-  if (!Array.isArray(payload.cards) || payload.cards.length === 0) {
-    return { error: "noCardSelected" };
-  }
+test("a four-of-a-kind of 2s is counted once as tứ quý", () => {
+  const twos = [
+    card(15, "S"), card(15, "C"), card(15, "D"), card(15, "H")
+  ];
+  assert.equal(rules.calculatePenalty(twos), 8);
+});
 
-  const hand = state.hands[playerId];
-  const available = new Set(hand.map((card) => `${card.rank}:${card.suit}`));
-  const selected = payload.cards;
+test("playing the last card wins and records the winner", () => {
+  const state = stateWith({
+    a: [card(3, "S")],
+    b: [card(4, "S")]
+  });
 
-  if (
-    !selected.every(rules.validateCard) ||
-    new Set(selected.map((card) => `${card.rank}:${card.suit}`)).size !== selected.length ||
-    selected.some((card) => !available.has(`${card.rank}:${card.suit}`))
-  ) {
-    return { error: "invalidMove" };
-  }
+  const result = game.handleAction(state, "a", {
+    type: "play",
+    cards: [card(3, "S")]
+  });
 
-  const combo = rules.classifyCombo(selected);
-  if (!combo) return { error: "invalidMove" };
-
-  if (state.tableCombo && !rules.beats(combo, state.tableCombo)) {
-    const sameKind = combo.type === state.tableCombo.type &&
-      combo.length === state.tableCombo.length;
-    return { error: sameKind ? "mustBeatPrevious" : "invalidMove" };
-  }
-
-  const played = new Set(selected.map((card) => `${card.rank}:${card.suit}`));
-  state.hands[playerId] = hand.filter(
-    (card) => !played.has(`${card.rank}:${card.suit}`)
-  );
-  state.tableCards = rules.sortCards(selected);
-  state.tableCombo = combo;
-  state.lastPlayPlayerId = playerId;
-
-  if (state.hands[playerId].length === 0) {
-    const result = finishGame(state, playerId);
-    hooks.onStateChange?.();
-    return result;
-  }
-
-  state.turnPlayerId = state.players.find((player) => player.id !== playerId).id;
-  hooks.onStateChange?.();
-  return { logs: [] };
-}
-
-module.exports = { createInitialState, handleAction, getPublicState };
+  assert.equal(state.winnerId, "a");
+  assert.equal(state.status, "ended");
+  assert.equal(result.roundOver.winnerId, "a");
+});

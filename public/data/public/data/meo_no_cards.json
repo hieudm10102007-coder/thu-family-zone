@@ -1,0 +1,58 @@
+[
+  {
+    "id": "exploding_kitten",
+    "name": "Mèo Nổ",
+    "emoji": "💣",
+    "color": "#e63946",
+    "description": "Rút trúng sẽ thua ngay lập tức trừ khi bạn có lá Gỡ Bom."
+  },
+  {
+    "id": "defuse",
+    "name": "Gỡ Bom",
+    "emoji": "🧯",
+    "color": "#2a9d8f",
+    "description": "Cứu bạn khỏi Mèo Nổ và cho phép giấu lại lá Mèo Nổ vào vị trí bí mật tùy chọn trong chồng rút."
+  },
+  {
+    "id": "attack",
+    "name": "Tấn Công",
+    "emoji": "⚔️",
+    "color": "#f77f00",
+    "description": "Kết thúc toàn bộ lượt đang nợ mà không rút bài; đối thủ phải đi 2 lượt (cộng dồn thêm lượt bạn còn nợ)."
+  },
+  {
+    "id": "skip",
+    "name": "Bỏ Lượt",
+    "emoji": "🏃",
+    "color": "#3a86ff",
+    "description": "Kết thúc duy nhất 1 lượt đang nợ mà không cần rút bài."
+  },
+  {
+    "id": "favor",
+    "name": "Xin Xỏ",
+    "emoji": "🥺",
+    "color": "#6c757d",
+    "description": "Buộc đối thủ tự chọn 1 lá bài trên tay họ để đưa cho bạn."
+  },
+  {
+    "id": "shuffle",
+    "name": "Xáo Bài",
+    "emoji": "🔀",
+    "color": "#8338ec",
+    "description": "Xáo trộn ngẫu nhiên toàn bộ chồng bài rút."
+  },
+  {
+    "id": "see_the_future",
+    "name": "Tiên Tri",
+    "emoji": "🔮",
+    "color": "#ff006e",
+    "description": "Xem bí mật 3 lá bài nằm trên cùng của chồng bài rút."
+  },
+  {
+    "id": "nope",
+    "name": "Chặn Đứng",
+    "emoji": "🛑",
+    "color": "#d62828",
+    "description": "Hủy bất kỳ lá chức năng nào trong vòng 5 giây, và có thể dùng để chặn lại chính lá Chặn Đứng."
+  }
+]

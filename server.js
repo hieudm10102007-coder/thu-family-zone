@@ -33,6 +33,7 @@ function gameModule(room) {
 }
 
 function emitError(socket, key, params = {}) {
+  if (!socket) return;
   socket.emit("game_error", { key, params });
 }
 
@@ -47,10 +48,6 @@ function emitLog(room, entry) {
 
 function publicRoomState(room, viewerId) {
   const mod = gameModule(room);
-  const gameState = room.gameState
-    ? mod.getPublicState(room.gameState, viewerId)
-    : null;
-
   return {
     roomCode: room.code,
     players: room.players.map((player) => ({
@@ -65,7 +62,9 @@ function publicRoomState(room, viewerId) {
       : room.gameState.winnerId
         ? "ended"
         : "playing",
-    gameState
+    gameState: room.gameState
+      ? mod.getPublicState(room.gameState, viewerId)
+      : null
   };
 }
 
@@ -103,8 +102,6 @@ function updateScoresFromGame(room) {
 function startGame(room) {
   if (room.players.length !== 2) return;
   if (!room.players.every((player) => player.connected && player.ready)) return;
-
-  // Reconnection and ready toggles during a live game must preserve its state.
   if (room.gameState && !room.gameState.winnerId) return;
 
   const mod = gameModule(room);
@@ -195,7 +192,6 @@ io.on("connection", (socket) => {
 
     const playerId = String(payload.playerId || "");
     if (!playerId) return emitError(socket, "invalidMove");
-
     if (payload.gameType && payload.gameType !== room.gameType) {
       return emitError(socket, "invalidMove");
     }
@@ -230,8 +226,6 @@ io.on("connection", (socket) => {
     current = { room, playerId };
     socket.emit("room_joined", { roomCode: room.code });
     broadcastRoom(room);
-
-    // Existing unfinished games are retained on reconnect.
     if (!isReconnect) startGame(room);
   });
 
@@ -241,7 +235,6 @@ io.on("connection", (socket) => {
     const player = room.players.find((entry) => entry.id === playerId);
     if (!player || !player.connected) return;
 
-    // A live game cannot be restarted by toggling readiness.
     if (room.gameState && !room.gameState.winnerId) {
       broadcastRoom(room);
       return;
@@ -274,7 +267,6 @@ io.on("connection", (socket) => {
     if (!current) return;
     const { room, playerId } = current;
 
-    // Rematch requests count as that player's ready toggle; both must opt in.
     if (payload.type === "rematch") {
       const player = room.players.find((entry) => entry.id === playerId);
       if (!player || !room.gameState?.winnerId) {
@@ -337,7 +329,10 @@ io.on("connection", (socket) => {
 
       for (const other of room.players) {
         if (other.connected && other.id !== playerId && other.socketId) {
-          emitError(io.sockets.sockets.get(other.socketId), "gameCancelled");
+          io.sockets.sockets.get(other.socketId)?.emit("game_error", {
+            key: "gameCancelled",
+            params: {}
+          });
         }
       }
 

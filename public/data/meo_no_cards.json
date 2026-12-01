@@ -4,14 +4,14 @@
     "name": "Mèo Nổ",
     "emoji": "💣",
     "color": "#e63946",
-    "description": "Rút trúng sẽ thua ngay lập tức trừ khi bạn có lá Gỡ Bom."
+    "description": "Rút trúng sẽ mất 1 tim và bom bị nhét lại vào chồng, trừ khi bạn có lá Gỡ Bom. Hết tim là thua."
   },
   {
     "id": "defuse",
     "name": "Gỡ Bom",
     "emoji": "🧯",
     "color": "#2a9d8f",
-    "description": "Cứu bạn khỏi Mèo Nổ và cho phép giấu lại lá Mèo Nổ vào vị trí bí mật tùy chọn trong chồng rút."
+    "description": "Cứu bạn khỏi Mèo Nổ mà không mất tim, và cho phép giấu lại lá Mèo Nổ vào vị trí bí mật tùy chọn trong chồng rút."
   },
   {
     "id": "attack",
@@ -54,5 +54,26 @@
     "emoji": "🛑",
     "color": "#d62828",
     "description": "Hủy bất kỳ lá chức năng nào trong vòng 5 giây, và có thể dùng để chặn lại chính lá Chặn Đứng."
+  },
+  {
+    "id": "steal",
+    "name": "Cướp Bài",
+    "emoji": "🦹",
+    "color": "#795548",
+    "description": "Cướp 1 lá bài ngẫu nhiên từ tay đối thủ. Có thể bị Chặn Đứng."
+  },
+  {
+    "id": "swap_ends",
+    "name": "Đảo Chồng",
+    "emoji": "🔃",
+    "color": "#00b4d8",
+    "description": "Đảo lá trên cùng với lá dưới đáy chồng rút. Có thể bị Chặn Đứng."
+  },
+  {
+    "id": "heal",
+    "name": "Hồi Máu",
+    "emoji": "💖",
+    "color": "#52b788",
+    "description": "Hồi 1 tim (không vượt quá số tim ban đầu). Có thể bị Chặn Đứng."
   }
 ]

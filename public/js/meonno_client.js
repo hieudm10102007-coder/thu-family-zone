@@ -11,6 +11,7 @@ import {
   createCardBackElement,
   createMeoNoCardElement
 } from './tien_len_render.js';
+import { initMusic } from './music.js';
 
 const socket = io();
 const playerId = getOrCreatePlayerId();
@@ -82,6 +83,7 @@ async function init() {
   cardsData = loadedCards;
 
   await initRulesModal();
+  initMusic(); // nhạc nền (không chặn việc vào phòng)
 
   const params = new URLSearchParams(window.location.search);
   const action = params.get('action');

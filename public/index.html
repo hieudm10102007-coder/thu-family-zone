@@ -4,14 +4,83 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Thù family's zone</title>
+
+  <!-- Favicon mới -->
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta name="theme-color" content="#fdeedd" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
+
+  <style>
+    /* Logo mèo trên khung sảnh */
+    .lobby-logo {
+      width: 84px;
+      height: 84px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto 0.35rem;
+      filter: drop-shadow(0 6px 8px rgba(255, 123, 84, 0.3));
+      animation: logoBob 3.2s ease-in-out infinite;
+    }
+
+    @keyframes logoBob {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50%      { transform: translateY(-8px) rotate(3deg); }
+    }
+
+    /* Các hình trang trí bay lơ lửng phía sau */
+    .floaties {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .floaty {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      font-size: var(--s, 2.6rem);
+      opacity: 0.55;
+      filter: drop-shadow(0 6px 8px rgba(45, 36, 30, 0.15));
+      animation: floatY var(--d, 7s) ease-in-out infinite;
+      animation-delay: var(--delay, 0s);
+    }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0) rotate(var(--r, -10deg)); }
+      50%      { transform: translateY(-22px) rotate(calc(var(--r, -10deg) * -1)); }
+    }
+
+    /* Màn hình hẹp: ẩn bớt cho khỏi rối */
+    @media (max-width: 700px) {
+      .floaty:nth-child(n+5) { display: none; }
+    }
+  </style>
 </head>
 <body>
+  <!-- Hình trang trí nền -->
+  <div class="floaties" aria-hidden="true">
+    <span class="floaty" style="--x: 6%;  --y: 14%; --s: 3.2rem; --r: -14deg; --d: 7s;">🃏</span>
+    <span class="floaty" style="--x: 86%; --y: 12%; --s: 2.8rem; --r: 12deg;  --d: 8s;  --delay: -2s;">🐱</span>
+    <span class="floaty" style="--x: 10%; --y: 68%; --s: 2.6rem; --r: 10deg;  --d: 6.5s; --delay: -1s;">♥️</span>
+    <span class="floaty" style="--x: 84%; --y: 70%; --s: 3rem;   --r: -12deg; --d: 7.5s; --delay: -3s;">💣</span>
+    <span class="floaty" style="--x: 22%; --y: 36%; --s: 2rem;   --r: 8deg;   --d: 9s;   --delay: -4s;">♠️</span>
+    <span class="floaty" style="--x: 74%; --y: 40%; --s: 2.2rem; --r: -9deg;  --d: 8.5s; --delay: -2.5s;">♦️</span>
+    <span class="floaty" style="--x: 40%; --y: 88%; --s: 2.2rem; --r: 10deg;  --d: 7s;   --delay: -5s;">♣️</span>
+    <span class="floaty" style="--x: 52%; --y: 6%;  --s: 2rem;   --r: -8deg;  --d: 9.5s; --delay: -1.5s;">✨</span>
+  </div>
+
   <main class="lobby">
     <div style="text-align: center;">
+      <img class="lobby-logo" src="/favicon-512.png" alt="" />
       <h1 style="font-size: 1.75rem; color: var(--primary-orange);">🏡 Thù family's zone</h1>
       <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 0.25rem;">
         Góc chơi bài ấm áp 2 người của nhà Thù

@@ -32,6 +32,7 @@ let prevDrawCount = null;
 let prevTurnKey = null;
 let prevBannerKey = null;
 let prevMyScore = null;
+let prevLivesKey = null;
 
 /* ==========================================================================
    Tiện ích animation
@@ -244,6 +245,30 @@ function render() {
   deckBadge.textContent = formatTemplate(ui.status.deckRemaining, { count: drawCount });
   if (prevDrawCount !== null && drawCount !== prevDrawCount) {
     replayAnim(deckBadge, 'anim-bump');
+  }
+
+  // ---- Tim (mạng) của 2 người, tự chèn vào thanh trạng thái ----
+  let livesBadge = document.getElementById('lives-badge');
+  if (!livesBadge) {
+    deckBadge.insertAdjacentHTML(
+      'afterend',
+      ' · <span id="lives-badge" style="display:inline-block"></span>'
+    );
+    livesBadge = document.getElementById('lives-badge');
+  }
+  if (gameState && typeof gameState.myLives === 'number') {
+    const hearts = (n) =>
+      '❤️'.repeat(Math.max(0, n)) + '🖤'.repeat(Math.max(0, gameState.maxLives - n));
+    livesBadge.textContent =
+      `Bạn ${hearts(gameState.myLives)} · Đối thủ ${hearts(gameState.opponentLives)}`;
+    const livesKey = `${gameState.myLives}/${gameState.opponentLives}`;
+    if (prevLivesKey !== null && livesKey !== prevLivesKey) {
+      replayAnim(livesBadge, 'anim-bump');
+    }
+    prevLivesKey = livesKey;
+  } else {
+    livesBadge.textContent = '';
+    prevLivesKey = null;
   }
 
   // ---- Bài đối thủ: lá mới nhận được bay vào ----

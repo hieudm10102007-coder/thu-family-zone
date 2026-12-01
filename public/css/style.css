@@ -502,3 +502,159 @@ body {
 .rules-section li + li {
   margin-top: 0.4rem;
 }
+/* ==========================================================================
+   DÁN VÀO CUỐI public/css/style.css
+   ========================================================================== */
+
+/* >>> SỬA LỖI HỘP "SẴN SÀNG" KHÔNG ẨN <<<
+   .player-slot { display:flex } đè lên thuộc tính [hidden] của trình duyệt,
+   nên readyPanel.hidden = true không có tác dụng. Dòng này khôi phục lại. */
+[hidden] {
+  display: none !important;
+}
+
+/* ---- Lá bài đánh ra giữa bàn: bay từ tay lên, hơi nghiêng ---- */
+@keyframes cardPlay {
+  0% {
+    opacity: 0;
+    transform: translateY(110px) scale(1.15) rotate(0deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-6px) scale(0.98) rotate(var(--rot, 0deg));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(var(--rot, 0deg));
+  }
+}
+
+.anim-play {
+  animation: cardPlay 0.38s cubic-bezier(0.18, 0.89, 0.32, 1.1) backwards;
+  /* giữ góc nghiêng sau khi animation kết thúc */
+  transform: rotate(var(--rot, 0deg));
+}
+
+/* ---- Hiệu ứng "bật" cho hộp Sẵn sàng, trạng thái lượt ---- */
+@keyframes popIn {
+  0%   { opacity: 0; transform: scale(0.8); }
+  60%  { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.anim-pop {
+  animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---- Tới lượt bạn: nhãn sáng, nhấp nháy nhẹ ---- */
+#turn-status {
+  padding: 0.2rem 0.85rem;
+  border-radius: 999px;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+@keyframes turnGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 123, 84, 0.55); }
+  50%      { box-shadow: 0 0 0 9px rgba(255, 123, 84, 0); }
+}
+
+#turn-status.turn-mine {
+  background: #fff0d9;
+  color: #c2410c;
+  animation: turnGlow 1.5s ease-in-out infinite;
+}
+
+/* ---- Điểm số nảy lên khi đổi ---- */
+#score-badge {
+  display: inline-block;
+}
+
+@keyframes scoreBump {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.35); color: var(--primary-orange); }
+  100% { transform: scale(1); }
+}
+
+.anim-bump {
+  animation: scoreBump 0.55s ease-out;
+}
+
+/* ---- Nút: nhấc lên khi rê chuột ---- */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
+  }
+}
+
+/* Nút "Đánh bài" đang bật thì nhún nhẹ để nhắc người chơi */
+@keyframes btnNudge {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+
+#btn-play:not(:disabled) {
+  animation: btnNudge 1.2s ease-in-out infinite;
+}
+
+/* ---- Thông báo (toast) trượt xuống ---- */
+@keyframes toastIn {
+  from { opacity: 0; transform: translate(-50%, -24px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.toast:not([hidden]) {
+  animation: toastIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---- Hộp luật chơi xuất hiện ---- */
+.modal-backdrop:not([hidden]) {
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-backdrop:not([hidden]) .modal-box {
+  animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ---- Dòng nhật ký mới trượt vào ---- */
+@keyframes logIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.game-log > * {
+  animation: logIn 0.25s ease-out;
+}
+
+/* ---- Pháo giấy ---- */
+.confetti-piece {
+  position: fixed;
+  top: -20px;
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  z-index: 300;
+  pointer-events: none;
+  animation: confettiFall var(--dur, 2.4s) linear forwards;
+}
+
+@keyframes confettiFall {
+  to {
+    transform: translate(var(--dx, 0), 110vh) rotate(var(--rot, 720deg));
+    opacity: 0.85;
+  }
+}
+
+/* ---- Tôn trọng người dùng tắt hiệu ứng chuyển động ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -530,117 +530,84 @@ body {
 .dk-actions { display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem; }
 @media(max-width:400px){.dk-table{padding:.35rem;gap:.4rem}.dk-lane{min-height:82px}.dk-hand .dk-card{flex-basis:67px}.dk-table .status-bar{font-size:.72rem}}
 
-/* ==========================================================================
-   Bổ sung: hiệu ứng & lớp tiện ích mà client đang dùng
-   ========================================================================== */
-
-[hidden] { display: none !important; }
-
-@keyframes popIn {
-  0% { transform: scale(0.85); opacity: 0.4; }
-  60% { transform: scale(1.06); opacity: 1; }
-  100% { transform: scale(1); }
+/* Room controls on the Doi Khang table */
+.dk-room-controls { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .dk-room-controls { justify-content: center; width: 100%; }
+  .dk-table > .status-bar { flex-wrap: wrap; justify-content: center; gap: .45rem; }
 }
-@keyframes bump {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.22); }
-  100% { transform: scale(1); }
-}
-@keyframes drawBump {
-  0% { transform: translateY(0); }
-  40% { transform: translateY(-10px) rotate(-3deg); }
-  100% { transform: translateY(0); }
-}
-@keyframes confettiFall {
-  0% { transform: translate3d(0, -10vh, 0) rotate(0); opacity: 1; }
-  100% { transform: translate3d(var(--dx, 0), 105vh, 0) rotate(var(--rot, 720deg)); opacity: 0.9; }
-}
-@keyframes flashRed {
-  0% { opacity: 0.7; }
-  100% { opacity: 0; }
-}
-@keyframes nopeDrain {
-  from { width: 100%; }
-  to { width: 0; }
-}
-
-.anim-pop { animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
-.anim-bump { animation: bump 0.4s ease-out; display: inline-block; }
-.anim-draw-bump { animation: drawBump 0.35s ease-out; }
-
-.confetti-piece {
-  position: fixed;
-  top: 0;
-  width: 9px;
-  height: 14px;
-  border-radius: 2px;
-  z-index: 300;
-  pointer-events: none;
-  animation: confettiFall var(--dur, 2.4s) ease-in forwards;
-}
-
-.flash-overlay {
-  position: fixed;
-  inset: 0;
-  background: radial-gradient(circle, rgba(230, 57, 70, 0.55), rgba(230, 57, 70, 0.85));
-  z-index: 250;
-  pointer-events: none;
-  animation: flashRed 0.6s ease-out forwards;
-}
-
-.turn-mine { color: var(--primary-orange); }
-
-.pile-stack { box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.25), 6px 6px 0 rgba(0, 0, 0, 0.15); }
-
-.nope-bar {
-  width: 100%;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  overflow: hidden;
-}
-.nope-bar-fill {
-  height: 100%;
-  width: 100%;
-  background: var(--primary-orange);
-  animation: nopeDrain linear forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .anim-pop, .anim-bump, .anim-draw-bump, .confetti-piece { animation: none; }
-}
-
-/* ==========================================================================
-   Đối Kháng: cùng khung bàn với hai game còn lại
-   ========================================================================== */
-
-.theme-doikhang .game-table {
-  background: radial-gradient(circle at center, #245466 0%, #132b36 100%);
-  border: 10px solid #3c8f86;
-  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.45);
-}
-.dk-table { justify-content: flex-start; }
-.dk-center { display: flex; flex-direction: column; gap: 0.5rem; }
-.dk-table .opponent-hand { min-height: 0; padding: 0 0 0.25rem; }
-.dk-table .opponent-hand .card-back {
-  width: calc(var(--card-width) * 0.4);
-  height: calc(var(--card-height) * 0.4);
-  border-width: 2px;
-}
-.dk-table .opponent-hand .card-back + .card-back { margin-left: calc(var(--card-width) * -0.2); }
-.dk-hint {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-  padding: 0.45rem 0.75rem; border-radius: 12px;
-  background: #ffcb6933; border: 2px solid #ffcb69; color: #fffdf9; font-weight: 700; font-size: 0.85rem;
-}
-.dk-hero small { font-weight: 700; opacity: 0.85; }
-.dk-hero .dk-trap-count { margin-left: 0.35rem; }
-.dk-card.can-attack { box-shadow: 0 0 0 3px #ffcb69; }
-.dk-card.is-selected-target { box-shadow: 0 0 0 3px #ff7b54; }
-.dk-lane.legal-hero, .dk-hero.legal { outline: 3px solid #ffcb69; background: #ffcb6933; }
-.dk-hero-target { margin-left: 0.4rem; }
-@media (max-width: 768px) {
-  .theme-doikhang .game-table { border-width: 5px; padding: 0.65rem; }
-  .dk-table .opponent-hand .card-back { width: calc(var(--card-width) * 0.5); height: calc(var(--card-height) * 0.5); }
-}
-.dk-card.legal { box-shadow: 0 0 0 3px #ffcb69; }
+/* Đối Kháng polish: confined to this game's namespace */
+.theme-doikhang { background:radial-gradient(ellipse at 50% 20%,#367184 0,#163541 52%,#0e202a 100%); }
+.dk-table { position:relative; isolation:isolate; background:radial-gradient(ellipse at 50% 48%,#2d6574aa,transparent 67%),linear-gradient(160deg,#193e4b,#102630); box-shadow:0 0 55px #64c9c530 inset; }
+.dk-hero { position:relative; flex-wrap:wrap; gap:.4rem; border-width:2px; background:linear-gradient(110deg,#ffffff16,#6cd6cb0b); box-shadow:0 5px 18px #06151c55; transition:box-shadow .2s,border-color .2s; }
+.dk-hero-name { font-weight:900; }
+.dk-hero-health { display:flex;align-items:center;gap:.5rem;font-size:.8rem; }
+.dk-health-bar { width:clamp(64px,22vw,130px);height:9px;border-radius:99px;background:#481f2a;overflow:hidden;box-shadow:inset 0 1px 3px #0008; }
+.dk-health-bar i { display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ed5568,#ff9b6e);transition:width .35s; }
+#my-hero .dk-health-bar i { background:linear-gradient(90deg,#49d59d,#b1ef8b); }
+.dk-hero.legal-target { border-color:#ffd166;box-shadow:0 0 18px #ffd166a6; }
+.dk-lane { position:relative;display:flex;align-items:center;justify-content:center;border:1px solid #9bded34c;background:linear-gradient(150deg,#ffffff12,#09232d42);transition:background .2s,box-shadow .2s,border-color .2s; }
+.dk-lane.legal { border:2px solid #ffd166;outline:0;background:#ffce5940;box-shadow:0 0 16px #ffc9519c,inset 0 0 14px #ffc95130; }
+.dk-lane > span { opacity:.55; }
+.dk-card { --faction:#79c7c4;position:relative;isolation:isolate;overflow:visible;min-height:80px;padding:1.1rem .2rem .2rem;border:2px solid var(--faction);border-radius:12px;background:linear-gradient(155deg,color-mix(in srgb,var(--faction) 32%,#152630),#10202a 75%);box-shadow:0 5px 12px #0006,inset 0 0 12px #ffffff12;transition:transform .18s,filter .18s,box-shadow .18s; }
+.dk-card::before { content:"";position:absolute;inset:3px;border:1px solid #ffffff2b;border-radius:8px;pointer-events:none; }
+.dk-card.long { --faction:#f6b74f }.dk-card.linh { --faction:#62d4ce }.dk-card.tho { --faction:#82d879 }.dk-card.hoa { --faction:#ff7168 }.dk-card.bong { --faction:#bb91f0 }
+.dk-cost { position:absolute;z-index:3;top:-5px;left:-4px;display:grid;place-items:center;min-width:25px;height:25px;padding:0 4px;border:2px solid #ffe9a9;border-radius:50%;color:#fff4ca;background:radial-gradient(#ffb735,#b96817);font-size:.65rem;box-shadow:0 2px 7px #0009; }
+.dk-art { position:relative;width:100%;height:38px;display:grid;place-items:center;overflow:hidden;border-radius:7px;background:linear-gradient(135deg,#ffffff20,#050c1360); }
+.dk-art img { width:100%;height:100%;object-fit:cover; }
+.dk-fallback { position:absolute;inset:0;display:grid;place-items:center;font-size:1.2rem;pointer-events:none; }
+.dk-name { width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.63rem;line-height:1.1;padding:.18rem .1rem;background:linear-gradient(90deg,transparent,#0007,transparent); }
+.dk-stats { display:flex;justify-content:space-between;width:100%;font-size:.62rem; }
+.dk-stats i { font-style:normal;color:#ffb7bd; }
+.dk-card.playable { transform:translateY(-5px);border-color:#d8fff1;box-shadow:0 0 0 1px #80f0cf,0 0 14px #65f5c5b0,0 8px 14px #0007;animation:dk-glow 1.8s ease-in-out infinite; }
+.dk-card.selected { transform:translateY(-15px) scale(1.04);z-index:4;box-shadow:0 0 0 2px #fff1a8,0 0 24px #ffd45ddb; }
+.dk-card.unaffordable,.dk-card.disabled-card { filter:grayscale(.72) brightness(.62); }
+.dk-card-reason { position:absolute;left:0;right:0;bottom:-15px;z-index:5;color:#ff9b9b;background:#581f2beF;border-radius:0 0 6px 6px;font-size:.48rem;line-height:1.25;padding:2px 1px;white-space:nowrap; }
+.dk-info { position:absolute;right:-5px;top:-7px;z-index:6;width:22px;height:22px;border:1px solid #fff;border-radius:50%;background:#203c48;color:white;line-height:20px;font-weight:900; }
+.dk-hand { min-height:110px;align-items:flex-end;padding:1rem .2rem .45rem;overflow:visible;overflow-x:auto; }
+.dk-hand .dk-card { flex:0 0 76px;min-height:98px; }
+.dk-hand-tools { display:flex;justify-content:flex-end;min-height:0; }
+.dk-gems { display:flex;gap:2px;align-items:center; }
+.dk-gem { color:#344750;font-size:.85rem;text-shadow:0 1px 3px #000; }
+.dk-gem.full { color:#ffd166;text-shadow:0 0 8px #ffbc43; }
+.dk-gem.new-gem { animation:dk-gem-pop .48s cubic-bezier(.2,1.7,.4,1) both; }
+.dk-dealt { animation:dk-deal .55s ease-out both; }
+.dk-summoned { animation:dk-drop .48s cubic-bezier(.2,.9,.25,1.25) both; }
+.dk-hit { animation:dk-shake .35s ease-in-out; }
+.dk-death { animation:dk-shatter .55s ease-in forwards;pointer-events:none; }
+.dk-float { position:absolute;z-index:8;left:50%;top:0;font-size:1.4rem;font-weight:1000;pointer-events:none;animation:dk-float 1.05s ease-out forwards; }
+.dk-float.damage { color:#ff5f69;text-shadow:0 2px #5b111c; }.dk-float.heal { color:#67f2a6;text-shadow:0 2px #145b3b; }
+.dk-hero-target { position:absolute;right:.5rem;bottom:-1.7rem;z-index:5;border:1px solid #ffd166;border-radius:99px;background:#563b17;color:white;font-weight:800;padding:.25rem .55rem; }
+.dk-turn-banner { position:fixed;z-index:50;top:35%;left:-100%;padding:.65rem 1.4rem;border:2px solid #ffdf89;border-radius:14px;background:linear-gradient(90deg,#9a5315,#e8a432,#9a5315);color:#fff;font-size:clamp(1.4rem,7vw,2.5rem);font-weight:1000;text-shadow:0 2px 5px #452308;box-shadow:0 8px 28px #0008;pointer-events:none; }
+.dk-turn-banner.show { animation:dk-turn-sweep 1.65s ease-in-out both; }
+.dk-sheet { border-color:#e7b957;background:linear-gradient(150deg,#fff9e8,#f1dfb9); }
+.dk-inspect { border:2px solid var(--faction,#ba9350);border-radius:16px;background:linear-gradient(150deg,#fffdf5,#e7d4aa);box-shadow:0 8px 22px #533d1c36; }
+.dk-inspect.long { --faction:#d58d30 }.dk-inspect.linh { --faction:#45a9a5 }.dk-inspect.tho { --faction:#61a950 }.dk-inspect.hoa { --faction:#d9554b }.dk-inspect.bong { --faction:#9870c7 }
+.dk-inspect-art { height:180px;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:linear-gradient(135deg,#284653,#13252e); }
+.dk-inspect-art img { width:100%;height:100%;max-height:none;object-fit:contain;background:transparent; }
+.dk-inspect-art .dk-fallback { font-size:4rem; }.dk-reason { color:#bd2632;font-weight:900; }
+@keyframes dk-glow { 50% { box-shadow:0 0 0 1px #80f0cf,0 0 21px #65f5c5dd,0 8px 14px #0007; } }
+@keyframes dk-gem-pop { 0%{transform:scale(.2)}70%{transform:scale(1.55)}100%{transform:scale(1)} }
+@keyframes dk-deal { from{opacity:0;transform:translate(-35px,-50px) rotate(-13deg)}to{opacity:1;transform:none} }
+@keyframes dk-drop { 0%{opacity:.35;transform:translateY(-60px) scale(1.15)}65%{transform:translateY(5px) scale(.96)}80%{transform:translateX(-3px)}100%{opacity:1;transform:none} }
+@keyframes dk-shake { 25%{transform:translateX(-5px)}75%{transform:translateX(5px)} }
+@keyframes dk-shatter { to{opacity:0;filter:blur(5px) grayscale(1);transform:scale(.72) rotate(8deg)} }
+@keyframes dk-float { from{opacity:1;transform:translate(-50%,10px)}to{opacity:0;transform:translate(-50%,-48px)} }
+@keyframes dk-turn-sweep { 10%{left:50%;transform:translateX(-50%)}75%{left:50%;transform:translateX(-50%)}100%{left:110%;} }
+@media(max-width:420px) { .dk-table{padding:.32rem;gap:.35rem}.dk-lanes{gap:.22rem}.dk-lane{min-height:76px;padding:.14rem}.dk-card{min-height:68px;font-size:.62rem}.dk-hand{gap:.24rem}.dk-hand .dk-card{flex-basis:68px;min-height:94px}.dk-art{height:32px}.dk-room-controls .btn{padding:.35rem .48rem;font-size:.7rem}.dk-hero{padding:.4rem .5rem}.dk-table .status-bar{font-size:.68rem} }
+@media(prefers-reduced-motion:reduce) { .theme-doikhang *, .theme-doikhang *::before,.theme-doikhang *::after { animation:none!important;scroll-behavior:auto!important;transition:none!important; } }
+from pathlib import Path
+p=Path('public/js/doikhang_client.js');s=p.read_text(encoding='utf-8-sig')
+s=s.replace("if(gs().phase!=='main')return {reason:'disabled',reasonText:'Chưa tới lượt bạn'};", "if(gs().phase!=='main')return {reason:'disabled',reasonText:'Chưa thể đánh bài lúc này'};")
+s=s.replace("e.className=`dk-card ${c.faction||''} ${extra}`;", "e.className=`dk-card ${c.faction||''} ${Number(c.cost)>=5?'high-cost':''} ${extra}`;")
+s=s.replace("for(const [side,a,b] of [['my',bme,ame],['enemy',before.opponent||{},after.opponent||{}]])if(a.hp!==b.hp)floatNumber($(`#${side}-hero`),b.hp-a.hp);", "for(const [side,a,b] of [['my',bme,ame],['enemy',before.opponent||{},after.opponent||{}]]){const hit=(b.hp??0)-(a.hp??0)+(b.armor??0)-(a.armor??0);if(hit)floatNumber($(`#${side}-hero`),hit);if((a.trapCount||0)>(b.trapCount||0))$(`#${side}-hero`).classList.add('dk-trap-flip');}for(const uid of attackedUids){const attacker=[...document.querySelectorAll('#my-lanes .dk-card')].find(e=>e.dataset.uid===uid);if(attacker)attacker.classList.add('dk-attacking');}")
+p.write_text(s,encoding='utf-8')
+PY
+@'
+.dk-card.high-cost { border-width:4px; }
+.dk-summoned::after { content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse,#d9fff099,transparent 68%);animation:dk-dust .55s ease-out both; }
+.dk-attacking { animation:dk-lunge .4s ease-in-out; }
+.dk-trap-flip::after { content:"🪤";position:absolute;right:8%;top:20%;font-size:1.5rem;animation:dk-trap-flip .45s ease-in both; }
+@keyframes dk-dust { from{opacity:.9;transform:scale(.45)}to{opacity:0;transform:scale(1.7)} }
+@keyframes dk-lunge { 45%{transform:translate(10px,-8px) scale(1.08)}100%{transform:none} }
+@keyframes dk-trap-flip { 0%{transform:rotateY(0) scale(.5);opacity:0}50%{transform:rotateY(180deg) scale(1.4);opacity:1}100%{transform:rotateY(360deg) scale(1);opacity:0} }

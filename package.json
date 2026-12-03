@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "test": "node --test",
+    "simulate:doikhang": "node scripts/simulate_doikhang.js",
     "start": "node server.js"
   },
   "keywords": [],

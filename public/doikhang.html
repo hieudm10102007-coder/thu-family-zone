@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đối Kháng - Thù family's zone</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/css/style.css"></head>
+<body class="theme-doikhang"><main class="dk-table">
+<header class="status-bar"><span id="room-badge">Phòng: ----</span><span id="turn-status">Đang kết nối...</span><span id="points-badge">⚡ 0/8</span><button class="btn btn-secondary" id="btn-open-rules">Luật chơi</button></header>
+<section class="dk-hero" id="enemy-hero"></section><section class="dk-lanes" id="enemy-lanes" aria-label="Làn đối thủ"></section><div class="dk-grave" id="enemy-grave" aria-label="Mộ đối thủ"></div>
+<div class="dk-piles"><span id="piles">Chồng rút: 0 · Mộ: 0</span><button class="btn btn-primary" id="btn-end-turn">Kết thúc lượt</button></div>
+<section class="dk-lanes" id="my-lanes" aria-label="Làn của bạn"></section><div class="dk-grave" id="my-grave" aria-label="Mộ của bạn"></div><section class="dk-hero" id="my-hero"></section>
+<div class="dk-hand" id="my-hand"></div><div class="game-log" id="game-log"></div><section id="ready-panel" class="player-slot"><span id="ready-hint">Đang chờ người thứ 2 vào phòng...</span><button class="btn btn-primary" id="btn-ready">Sẵn sàng</button></section>
+</main><dialog id="inspect-sheet" class="dk-sheet"><button id="close-sheet" class="btn btn-secondary">Đóng</button><div id="inspect-content"></div><div id="inspect-actions" class="dk-actions"></div></dialog><div id="rules-container"></div><div id="toast" class="toast" hidden></div><script src="/socket.io/socket.io.js"></script><script type="module" src="/js/doikhang_client.js"></script></body></html>

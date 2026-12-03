@@ -1,10 +1,9 @@
-"use strict";
-
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
-const meonno = require("./games/meonno");
-const tienlen = require("./games/tienlen_game");
+const doikhang = require("./games/doikhang");
+const GAME_MODULES = { doikhang };
+const GAME_TYPES = new Set(["tienlen", "meonno", "doikhang"]);
 
 const app = express();
 const server = http.createServer(app);
@@ -13,335 +12,176 @@ const io = new Server(server);
 app.use(express.static("public"));
 app.get("/health", (_req, res) => res.send("ok"));
 
-const PORT = process.env.PORT || 3000;
-const GRACE_MS = 60000;
 const rooms = new Map();
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const GRACE_MS = 60000;
 
 function newCode() {
   let code;
   do {
-    code = Array.from({ length: 4 }, () =>
-      CHARS[Math.floor(Math.random() * CHARS.length)]
-    ).join("");
+    code = Array.from({ length: 4 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join("");
   } while (rooms.has(code));
   return code;
 }
 
-function gameModule(room) {
-  return room.gameType === "meonno" ? meonno : tienlen;
+function roomInfo(room) {
+  return {
+    code: room.code,
+    game: room.game,
+    started: room.started,
+    players: room.players.map(p => ({ name: p.name, ready: p.ready, connected: p.connected }))
+  };
 }
 
-function emitError(socket, key, params = {}) {
-  if (!socket) return;
-  socket.emit("game_error", { key, params });
+function broadcast(room) {
+  io.to(room.code).emit("room:update", roomInfo(room));
 }
 
-function emitLog(room, entry) {
-  if (entry?.key) {
-    io.to(room.code).emit("game_log", {
-      key: entry.key,
-      params: entry.params || {}
+function broadcastDoiKhang(room) {
+  if (!room.gameModule) return;
+  for (const viewer of room.players) io.to(viewer.socketId).emit("room_state", {
+      roomCode: room.code,
+      status: room.status || (room.started ? "playing" : "lobby"),
+      players: room.players.map(p => ({ id: p.id, name: p.name, ready: p.ready, connected: p.connected, score: p.score || 0 })),
+      gameState: room.gameState ? room.gameModule.getPublicState(room.gameState, viewer.id) : null
     });
-  }
-}
-
-function publicRoomState(room, viewerId) {
-  const mod = gameModule(room);
-  return {
-    roomCode: room.code,
-    players: room.players.map((player) => ({
-      id: player.id,
-      name: player.name,
-      ready: player.ready,
-      connected: player.connected,
-      score: room.scores[player.id] || 0
-    })),
-    status: !room.gameState
-      ? "lobby"
-      : room.gameState.winnerId
-        ? "ended"
-        : "playing",
-    gameState: room.gameState
-      ? mod.getPublicState(room.gameState, viewerId)
-      : null
-  };
-}
-
-function broadcastRoom(room) {
-  for (const player of room.players) {
-    if (player.connected && player.socketId) {
-      io.to(player.socketId).emit(
-        "room_state",
-        publicRoomState(room, player.id)
-      );
-    }
-  }
-}
-
-function hooksFor(room) {
-  return {
-    onLog(key, params) {
-      emitLog(room, { key, params });
-    },
-    onStateChange() {
-      broadcastRoom(room);
-    }
-  };
-}
-
-function updateScoresFromGame(room) {
-  if (room.gameType === "tienlen" && room.gameState?.scores) {
-    room.scores = { ...room.gameState.scores };
-  }
-  for (const player of room.players) {
-    player.score = room.scores[player.id] || 0;
-  }
-}
-
-function startGame(room) {
-  if (room.players.length !== 2) return;
-  if (!room.players.every((player) => player.connected && player.ready)) return;
-  if (room.gameState && !room.gameState.winnerId) return;
-
-  const mod = gameModule(room);
-  const players = room.players.map(({ id, name }) => ({ id, name }));
-  const created = mod.createInitialState(players, {
-    previousWinnerId: room.previousWinnerId,
-    previousToiTrangPlayer: room.previousToiTrangPlayer,
-    scores: room.scores
-  });
-
-  room.gameState = created.state || created;
-  room.started = true;
-  for (const entry of created.logs || []) emitLog(room, entry);
-
-  if (room.gameState.winnerId) {
-    room.previousWinnerId = room.gameState.winnerId;
-    room.previousToiTrangPlayer =
-      room.gameState.previousToiTrangPlayer || room.previousToiTrangPlayer;
-    updateScoresFromGame(room);
-    for (const player of room.players) player.ready = false;
-  }
-
-  broadcastRoom(room);
-}
-
-function resetAfterDisconnect(room) {
-  room.gameState = null;
-  room.started = false;
-  for (const player of room.players) player.ready = false;
-  broadcastRoom(room);
-}
-
-function deleteRoom(room) {
-  if (room.timer) clearTimeout(room.timer);
-  if (room.countdown) clearInterval(room.countdown);
-  rooms.delete(room.code);
-}
-
-function restartIfReady(room) {
-  if (room.players.length !== 2 ||
-      !room.players.every((player) => player.connected && player.ready)) {
-    return false;
-  }
-  room.gameState = null;
-  room.started = false;
-  startGame(room);
-  return true;
 }
 
 io.on("connection", (socket) => {
-  let current = null;
+  let current = null; // { room, playerId }
 
-  socket.on("create_room", (payload = {}) => {
-    const playerId = String(payload.playerId || "");
-    if (!playerId) return emitError(socket, "invalidMove");
-
+  socket.on("room:create", ({ name, game, playerId }, ack) => {
+    if (!GAME_TYPES.has(game)) return ack?.({ error: "invalidGame" });
+    const code = newCode();
     const room = {
-      code: newCode(),
-      gameType: payload.gameType === "meonno" ? "meonno" : "tienlen",
-      players: [{
-        id: playerId,
-        name: String(payload.playerName || payload.name || "Người chơi"),
-        socketId: socket.id,
-        ready: false,
-        connected: true
-      }],
-      gameState: null,
-      started: false,
-      timer: null,
-      countdown: null,
-      disconnectedAt: null,
-      previousWinnerId: null,
-      previousToiTrangPlayer: null,
-      scores: {}
+      code, game, started: false, timer: null,
+      gameModule: GAME_MODULES[game] || null, gameState: null, status: "lobby",
+      players: [{ id: playerId, name, socketId: socket.id, ready: false, connected: true }]
     };
-
-    rooms.set(room.code, room);
-    socket.join(room.code);
+    rooms.set(code, room);
+    socket.join(code);
     current = { room, playerId };
-    socket.emit("room_joined", { roomCode: room.code });
-    broadcastRoom(room);
+    ack?.({ ok: true, code });
+    broadcast(room);
   });
 
-  socket.on("join_room", (payload = {}) => {
-    const code = String(payload.roomCode || "").toUpperCase();
-    const room = rooms.get(code);
-    if (!room) return emitError(socket, "roomNotFound");
+  // Compatibility events used by the ES-module game clients in this checkout.
+  socket.on("create_room", ({ playerName, gameType, playerId }) => {
+    if (gameType !== "doikhang") return socket.emit("game_error", { key: "invalidGame" });
+    const code = newCode();
+    const room = { code, game: gameType, started: false, status: "lobby", timer: null, gameModule: GAME_MODULES[gameType], gameState: null,
+      players: [{ id: playerId, name: playerName || "Người chơi", socketId: socket.id, ready: false, connected: true, score: 0 }] };
+    rooms.set(code, room); socket.join(code); current = { room, playerId };
+    socket.emit("room_joined", { roomCode: code }); broadcastDoiKhang(room);
+  });
 
-    const playerId = String(payload.playerId || "");
-    if (!playerId) return emitError(socket, "invalidMove");
-    if (payload.gameType && payload.gameType !== room.gameType) {
-      return emitError(socket, "invalidMove");
-    }
-
-    let player = room.players.find((entry) => entry.id === playerId);
-    const isReconnect = Boolean(player);
-
-    if (!player && room.players.length >= 2) {
-      return emitError(socket, "roomFull");
-    }
-
-    if (isReconnect) {
-      player.socketId = socket.id;
-      player.connected = true;
-      if (room.timer) clearTimeout(room.timer);
-      if (room.countdown) clearInterval(room.countdown);
-      room.timer = null;
-      room.countdown = null;
-      room.disconnectedAt = null;
-    } else {
-      player = {
-        id: playerId,
-        name: String(payload.playerName || payload.name || "Người chơi"),
-        socketId: socket.id,
-        ready: false,
-        connected: true
-      };
-      room.players.push(player);
-    }
-
-    socket.join(room.code);
-    current = { room, playerId };
-    socket.emit("room_joined", { roomCode: room.code });
-    broadcastRoom(room);
-    if (!isReconnect) startGame(room);
+  socket.on("join_room", ({ roomCode, playerName, gameType, playerId }) => {
+    const room = rooms.get(String(roomCode || "").toUpperCase());
+    if (!room || room.game !== "doikhang" || gameType !== "doikhang") return socket.emit("game_error", { key: "roomNotFound" });
+    let p = room.players.find(x => x.id === playerId);
+    if (!p && room.players.length >= 2) return socket.emit("game_error", { key: "roomFull" });
+    if (!p) { p = { id: playerId, name: playerName || "Người chơi", socketId: socket.id, ready: false, connected: true, score: 0 }; room.players.push(p); }
+    else { p.socketId = socket.id; p.connected = true; if (room.timer) { clearTimeout(room.timer); room.timer = null; } }
+    socket.join(room.code); current = { room, playerId }; socket.emit("room_joined", { roomCode: room.code }); broadcastDoiKhang(room);
   });
 
   socket.on("toggle_ready", () => {
-    if (!current) return;
-    const { room, playerId } = current;
-    const player = room.players.find((entry) => entry.id === playerId);
-    if (!player || !player.connected) return;
-
-    if (room.gameState && !room.gameState.winnerId) {
-      broadcastRoom(room);
-      return;
+    if (!current || current.room.game !== "doikhang") return;
+    const { room } = current, me = room.players.find(p => p.id === current.playerId);
+    if (!me) return;
+    me.ready = !me.ready;
+    if (room.players.length === 2 && room.players.every(p => p.ready)) {
+      room.gameState = room.gameModule.createInitialState(room.players);
+      room.started = true; room.status = "playing";
     }
+    broadcastDoiKhang(room);
+  });
 
-    player.ready = !player.ready;
-    if (room.gameState?.winnerId) {
-      restartIfReady(room);
-    } else {
-      startGame(room);
+  socket.on("game_action", payload => {
+    if (!current || current.room.game !== "doikhang" || !current.room.gameState) return;
+    const { room } = current;
+    const result = room.gameModule.handleAction(room.gameState, current.playerId, payload, {
+      onLog: (key, params) => io.to(room.code).emit("game_log", { key, params })
+    });
+    if (result.error) socket.emit("game_error", { key: result.error });
+    if (result.roundOver) {
+      room.status = "ended";
+      if (result.roundOver.winnerId) {
+        const winner = room.players.find(p => p.id === result.roundOver.winnerId);
+        io.to(room.code).emit("game_log", { key: "dk_win", params: { player: winner?.name || "Người chơi" } });
+      }
+      for (const p of room.players) {
+        p.score = (p.score || 0) + (result.roundOver.scoreDelta[p.id] || 0);
+        p.ready = false;
+      }
     }
-    broadcastRoom(room);
+    broadcastDoiKhang(room);
   });
 
   socket.on("leave_room", () => {
     if (!current) return;
-    const { room, playerId } = current;
-    const player = room.players.find((entry) => entry.id === playerId);
-    if (player) {
-      player.connected = false;
-      player.socketId = null;
-    }
-    socket.leave(room.code);
+    current.room.players = current.room.players.filter(p => p.id !== current.playerId);
+    socket.leave(current.room.code);
+    if (!current.room.players.length) rooms.delete(current.room.code); else broadcastDoiKhang(current.room);
     current = null;
-    broadcastRoom(room);
-    if (room.players.every((entry) => !entry.connected)) deleteRoom(room);
   });
 
-  socket.on("game_action", (payload = {}) => {
+  socket.on("room:join", ({ code, name, playerId }, ack) => {
+    const room = rooms.get(String(code || "").toUpperCase());
+    if (!room) return ack?.({ error: "roomNotFound" });
+
+    const me = room.players.find(p => p.id === playerId);
+    if (me) {
+      me.socketId = socket.id;
+      me.connected = true;
+      if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+    } else if (room.players.length >= 2) {
+      return ack?.({ error: "roomFull" });
+    } else {
+      room.players.push({ id: playerId, name, socketId: socket.id, ready: false, connected: true });
+    }
+    socket.join(room.code);
+    current = { room, playerId };
+    ack?.({ ok: true, code: room.code });
+    broadcast(room);
+  });
+
+  socket.on("room:ready", ({ ready }) => {
     if (!current) return;
-    const { room, playerId } = current;
+    const p = current.room.players.find(x => x.id === current.playerId);
+    if (p) p.ready = Boolean(ready);
+    broadcast(current.room);
+  });
 
-    if (payload.type === "rematch") {
-      const player = room.players.find((entry) => entry.id === playerId);
-      if (!player || !room.gameState?.winnerId) {
-        return emitError(socket, "invalidMove");
-      }
-      player.ready = true;
-      if (!restartIfReady(room)) broadcastRoom(room);
-      return;
-    }
-
-    if (!room.gameState) return emitError(socket, "invalidMove");
-
-    const result = gameModule(room).handleAction(
-      room.gameState,
-      playerId,
-      payload,
-      hooksFor(room)
-    ) || {};
-
-    if (result.error) return emitError(socket, result.error);
-    for (const entry of result.logs || []) emitLog(room, entry);
-
-    if (result.roundOver || room.gameState.winnerId) {
-      room.previousWinnerId =
-        result.roundOver?.winnerId || room.gameState.winnerId;
-      room.previousToiTrangPlayer =
-        room.gameState.previousToiTrangPlayer || room.previousToiTrangPlayer;
-      updateScoresFromGame(room);
-      for (const player of room.players) player.ready = false;
-    }
-
-    broadcastRoom(room);
+  socket.on("room:start", (_data, ack) => {
+    if (!current) return;
+    const room = current.room;
+    if (room.players.length !== 2) return ack?.({ error: "needSecondPlayer" });
+    if (!room.players.every(p => p.ready)) return ack?.({ error: "needBothReady" });
+    room.gameModule = GAME_MODULES[room.game] || null;
+    room.started = true;
+    // TODO: tạo ván bằng games/tienlen.js hoặc games/meonno.js
+    broadcast(room);
+    ack?.({ ok: true });
   });
 
   socket.on("disconnect", () => {
     if (!current) return;
     const { room, playerId } = current;
-    const player = room.players.find((entry) => entry.id === playerId);
-    if (!player || player.socketId !== socket.id) return;
-
-    player.connected = false;
-    player.socketId = null;
-    room.disconnectedAt = Date.now();
-    broadcastRoom(room);
-
-    room.countdown = setInterval(() => {
-      const elapsed = Date.now() - room.disconnectedAt;
-      const seconds = Math.max(0, Math.ceil((GRACE_MS - elapsed) / 1000));
-      for (const other of room.players) {
-        if (other.connected && other.id !== playerId && other.socketId) {
-          io.to(other.socketId).emit("reconnect_countdown", { seconds });
-        }
-      }
-    }, 1000);
-
+    const p = room.players.find(x => x.id === playerId);
+    if (!p || p.socketId !== socket.id) return;
+    p.connected = false;
+    broadcast(room);
     room.timer = setTimeout(() => {
-      if (room.countdown) clearInterval(room.countdown);
-      room.countdown = null;
-      room.timer = null;
-
-      for (const other of room.players) {
-        if (other.connected && other.id !== playerId && other.socketId) {
-          io.sockets.sockets.get(other.socketId)?.emit("game_error", {
-            key: "gameCancelled",
-            params: {}
-          });
-        }
-      }
-
-      resetAfterDisconnect(room);
-      if (room.players.every((entry) => !entry.connected)) deleteRoom(room);
+      room.started = false;
+      room.players.forEach(x => (x.ready = false));
+      io.to(room.code).emit("game:cancelled");
+      if (room.game === "doikhang") { room.status = "lobby"; room.gameState = null; }
+      // nếu không ai còn kết nối thì xóa phòng
+      if (room.players.every(x => !x.connected)) rooms.delete(room.code);
+      else { broadcast(room); broadcastDoiKhang(room); }
     }, GRACE_MS);
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Server listening on ${PORT}`);
-});
+server.listen(process.env.PORT || 3000, () => console.log("Server chạy"));

@@ -1,20 +1,32 @@
 const express = require("express");
 const http = require("http");
+const path = require("path");
 const { Server } = require("socket.io");
+
+const tienlen = require("./games/tienlen_game");
+const meonno = require("./games/meonno");
 const doikhang = require("./games/doikhang");
-const GAME_MODULES = { doikhang };
-const GAME_TYPES = new Set(["tienlen", "meonno", "doikhang"]);
+
+const GAME_MODULES = { tienlen, meonno, doikhang };
+// Đối Kháng tự phát log qua hook onLog; hai game còn lại trả log trong kết quả.
+const LOGS_VIA_HOOK = new Set(["doikhang"]);
+
+const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const GRACE_MS = Number(process.env.GRACE_MS) || 60000;
+const MAX_PLAYERS = 2;
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.static("public"));
+app.use(express.static(path.join(__dirname, "public")));
 app.get("/health", (_req, res) => res.send("ok"));
 
 const rooms = new Map();
-const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const GRACE_MS = 60000;
+
+/* ==========================================================================
+   Tiện ích
+   ========================================================================== */
 
 function newCode() {
   let code;
@@ -24,164 +36,310 @@ function newCode() {
   return code;
 }
 
-function roomInfo(room) {
+function cleanName(name) {
+  return String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 24) || "Người chơi";
+}
+
+function cleanPlayerId(id) {
+  return typeof id === "string" && /^[\w-]{1,64}$/.test(id) ? id : null;
+}
+
+function findRoom(code) {
+  return rooms.get(String(code ?? "").trim().toUpperCase());
+}
+
+function viewFor(room, viewerId) {
   return {
-    code: room.code,
+    roomCode: room.code,
     game: room.game,
-    started: room.started,
-    players: room.players.map(p => ({ name: p.name, ready: p.ready, connected: p.connected }))
+    status: room.status,
+    serverTime: Date.now(),
+    players: room.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      ready: p.ready,
+      connected: p.connected,
+      score: p.score || 0
+    })),
+    gameState: room.gameState ? GAME_MODULES[room.game].getPublicState(room.gameState, viewerId) : null
   };
 }
 
 function broadcast(room) {
-  io.to(room.code).emit("room:update", roomInfo(room));
+  for (const p of room.players) {
+    if (p.connected && p.socketId) io.to(p.socketId).emit("room_state", viewFor(room, p.id));
+  }
 }
 
-function broadcastDoiKhang(room) {
-  if (!room.gameModule) return;
-  for (const viewer of room.players) io.to(viewer.socketId).emit("room_state", {
-      roomCode: room.code,
-      status: room.status || (room.started ? "playing" : "lobby"),
-      players: room.players.map(p => ({ id: p.id, name: p.name, ready: p.ready, connected: p.connected, score: p.score || 0 })),
-      gameState: room.gameState ? room.gameModule.getPublicState(room.gameState, viewer.id) : null
-    });
+function emitLogs(room, logs) {
+  for (const log of logs || []) io.to(room.code).emit("game_log", { key: log.key, params: log.params });
 }
+
+/* ==========================================================================
+   Vòng đời phòng
+   ========================================================================== */
+
+function clearGameTimers(room) {
+  const state = room.gameState;
+  if (state && state.nopeTimer) {
+    clearTimeout(state.nopeTimer);
+    state.nopeTimer = null;
+  }
+}
+
+function stopGrace(room) {
+  if (room.graceTimer) {
+    clearInterval(room.graceTimer);
+    room.graceTimer = null;
+  }
+}
+
+function destroyRoom(room) {
+  stopGrace(room);
+  clearGameTimers(room);
+  rooms.delete(room.code);
+}
+
+function backToLobby(room) {
+  clearGameTimers(room);
+  room.gameState = null;
+  room.status = "lobby";
+  room.started = false;
+  for (const p of room.players) p.ready = false;
+}
+
+function resetMatch(room) {
+  backToLobby(room);
+  room.lastWinnerId = null;
+  room.lastToiTrangId = null;
+  for (const p of room.players) p.score = 0;
+}
+
+function expireGrace(room) {
+  stopGrace(room);
+  if (room.players.every((p) => !p.connected)) return destroyRoom(room);
+
+  const wasPlaying = room.status === "playing";
+  room.players = room.players.filter((p) => p.connected);
+  resetMatch(room);
+  io.to(room.code).emit("game_error", { key: wasPlaying ? "gameCancelled" : "opponentLeft" });
+  broadcast(room);
+}
+
+function startGrace(room) {
+  if (room.graceTimer) return;
+  let left = Math.round(GRACE_MS / 1000);
+  room.graceTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) return expireGrace(room);
+    if (room.status === "playing") io.to(room.code).emit("reconnect_countdown", { seconds: left });
+  }, 1000);
+}
+
+function hooksFor(room) {
+  return {
+    onLog: (key, params) => io.to(room.code).emit("game_log", { key, params }),
+    // Chỉ Mèo Nổ có bộ đếm giờ chạy ngầm (cửa sổ Nope), cần broadcast khi hết giờ.
+    onStateChange:
+      room.game === "meonno"
+        ? () => {
+            if (rooms.get(room.code) === room && room.gameState) broadcast(room);
+          }
+        : undefined
+  };
+}
+
+function roundOverOf(room, result) {
+  if (result?.roundOver) return result.roundOver;
+  const gs = room.gameState;
+  if (!gs) return null;
+  if (room.game === "doikhang" && gs.roundOver) return gs.roundOver;
+  if (room.game === "tienlen" && gs.status === "ended") return { winnerId: gs.winnerId, scoreDelta: null };
+  return null;
+}
+
+// Gom điểm và chuyển phòng sang trạng thái "ended" khi ván kết thúc.
+function settleRound(room, result, { instantWin = false } = {}) {
+  if (room.status !== "playing") return;
+  const over = roundOverOf(room, result);
+  if (!over) return;
+
+  const gs = room.gameState;
+  if (room.game === "tienlen") {
+    // Tiến lên giữ điểm tích lũy ngay trong state.
+    for (const p of room.players) p.score = gs.scores[p.id] ?? p.score ?? 0;
+    room.lastWinnerId = gs.previousWinnerId || over.winnerId || null;
+    room.lastToiTrangId = instantWin ? over.winnerId : null;
+  } else {
+    for (const p of room.players) p.score = (p.score || 0) + (over.scoreDelta?.[p.id] || 0);
+    if (room.game === "doikhang" && over.winnerId) {
+      const winner = room.players.find((p) => p.id === over.winnerId);
+      io.to(room.code).emit("game_log", { key: "dk_win", params: { player: winner?.name || "Người chơi" } });
+    } else if (room.game === "doikhang") {
+      io.to(room.code).emit("game_log", { key: "dk_draw", params: {} });
+    }
+  }
+
+  clearGameTimers(room);
+  room.status = "ended";
+  room.started = false;
+  for (const p of room.players) p.ready = false;
+}
+
+function startGame(room) {
+  clearGameTimers(room);
+  const mod = GAME_MODULES[room.game];
+  const players = room.players.map((p) => ({ id: p.id, name: p.name }));
+
+  const options = {};
+  if (room.game === "tienlen") {
+    options.scores = Object.fromEntries(room.players.map((p) => [p.id, p.score || 0]));
+    options.previousWinnerId = room.lastWinnerId || null;
+    options.previousToiTrangPlayer = room.lastToiTrangId || null;
+  }
+
+  const created = mod.createInitialState(players, options);
+  const hasWrapper = created && "state" in created && "logs" in created;
+  room.gameState = hasWrapper ? created.state : created;
+  room.status = "playing";
+  room.started = true;
+
+  if (hasWrapper) emitLogs(room, created.logs);
+  settleRound(room, null, { instantWin: room.game === "tienlen" });
+}
+
+function leaveCurrent(socket) {
+  const cur = socket.data.current;
+  if (!cur) return;
+  socket.data.current = null;
+
+  const { room, playerId } = cur;
+  socket.leave(room.code);
+  room.players = room.players.filter((p) => p.id !== playerId);
+  if (!room.players.length) return destroyRoom(room);
+
+  resetMatch(room);
+  if (room.players.every((p) => p.connected)) stopGrace(room);
+  io.to(room.code).emit("game_error", { key: "opponentLeft" });
+  broadcast(room);
+}
+
+function attach(socket, room, playerId) {
+  socket.join(room.code);
+  socket.data.current = { room, playerId };
+  socket.emit("room_joined", { roomCode: room.code });
+  if (room.players.every((p) => p.connected)) stopGrace(room);
+  broadcast(room);
+}
+
+/* ==========================================================================
+   Socket.IO
+   ========================================================================== */
 
 io.on("connection", (socket) => {
-  let current = null; // { room, playerId }
+  socket.data.current = null;
 
-  socket.on("room:create", ({ name, game, playerId }, ack) => {
-    if (!GAME_TYPES.has(game)) return ack?.({ error: "invalidGame" });
-    const code = newCode();
+  socket.on("create_room", (data = {}) => {
+    const { playerName, gameType } = data;
+    const playerId = cleanPlayerId(data.playerId);
+    if (!playerId || !GAME_MODULES[gameType]) return socket.emit("game_error", { key: "invalidGame" });
+
+    if (socket.data.current) leaveCurrent(socket);
+
     const room = {
-      code, game, started: false, timer: null,
-      gameModule: GAME_MODULES[game] || null, gameState: null, status: "lobby",
-      players: [{ id: playerId, name, socketId: socket.id, ready: false, connected: true }]
+      code: newCode(),
+      game: gameType,
+      status: "lobby",
+      started: false,
+      gameState: null,
+      graceTimer: null,
+      lastWinnerId: null,
+      lastToiTrangId: null,
+      players: [
+        { id: playerId, name: cleanName(playerName), socketId: socket.id, ready: false, connected: true, score: 0 }
+      ]
     };
-    rooms.set(code, room);
-    socket.join(code);
-    current = { room, playerId };
-    ack?.({ ok: true, code });
-    broadcast(room);
+    rooms.set(room.code, room);
+    attach(socket, room, playerId);
   });
 
-  // Compatibility events used by the ES-module game clients in this checkout.
-  socket.on("create_room", ({ playerName, gameType, playerId }) => {
-    if (gameType !== "doikhang") return socket.emit("game_error", { key: "invalidGame" });
-    const code = newCode();
-    const room = { code, game: gameType, started: false, status: "lobby", timer: null, gameModule: GAME_MODULES[gameType], gameState: null,
-      players: [{ id: playerId, name: playerName || "Người chơi", socketId: socket.id, ready: false, connected: true, score: 0 }] };
-    rooms.set(code, room); socket.join(code); current = { room, playerId };
-    socket.emit("room_joined", { roomCode: code }); broadcastDoiKhang(room);
-  });
+  socket.on("join_room", (data = {}) => {
+    const { roomCode, playerName, gameType } = data;
+    const playerId = cleanPlayerId(data.playerId);
+    if (!playerId) return socket.emit("game_error", { key: "invalidGame" });
 
-  socket.on("join_room", ({ roomCode, playerName, gameType, playerId }) => {
-    const room = rooms.get(String(roomCode || "").toUpperCase());
-    if (!room || room.game !== "doikhang" || gameType !== "doikhang") return socket.emit("game_error", { key: "roomNotFound" });
-    let p = room.players.find(x => x.id === playerId);
-    if (!p && room.players.length >= 2) return socket.emit("game_error", { key: "roomFull" });
-    if (!p) { p = { id: playerId, name: playerName || "Người chơi", socketId: socket.id, ready: false, connected: true, score: 0 }; room.players.push(p); }
-    else { p.socketId = socket.id; p.connected = true; if (room.timer) { clearTimeout(room.timer); room.timer = null; } }
-    socket.join(room.code); current = { room, playerId }; socket.emit("room_joined", { roomCode: room.code }); broadcastDoiKhang(room);
+    const room = findRoom(roomCode);
+    if (!room) return socket.emit("game_error", { key: "roomNotFound" });
+    if (gameType && gameType !== room.game) return socket.emit("game_error", { key: "wrongGame" });
+
+    if (socket.data.current && socket.data.current.room !== room) leaveCurrent(socket);
+
+    const existing = room.players.find((p) => p.id === playerId);
+    if (existing) {
+      existing.socketId = socket.id;
+      existing.connected = true;
+    } else if (room.players.length >= MAX_PLAYERS) {
+      return socket.emit("game_error", { key: "roomFull" });
+    } else {
+      room.players.push({
+        id: playerId, name: cleanName(playerName), socketId: socket.id, ready: false, connected: true, score: 0
+      });
+    }
+    attach(socket, room, playerId);
   });
 
   socket.on("toggle_ready", () => {
-    if (!current || current.room.game !== "doikhang") return;
-    const { room } = current, me = room.players.find(p => p.id === current.playerId);
+    const cur = socket.data.current;
+    if (!cur || cur.room.status === "playing") return;
+    const room = cur.room;
+    const me = room.players.find((p) => p.id === cur.playerId);
     if (!me) return;
+
     me.ready = !me.ready;
-    if (room.players.length === 2 && room.players.every(p => p.ready)) {
-      room.gameState = room.gameModule.createInitialState(room.players);
-      room.started = true; room.status = "playing";
-    }
-    broadcastDoiKhang(room);
-  });
-
-  socket.on("game_action", payload => {
-    if (!current || current.room.game !== "doikhang" || !current.room.gameState) return;
-    const { room } = current;
-    const result = room.gameModule.handleAction(room.gameState, current.playerId, payload, {
-      onLog: (key, params) => io.to(room.code).emit("game_log", { key, params })
-    });
-    if (result.error) socket.emit("game_error", { key: result.error });
-    if (result.roundOver) {
-      room.status = "ended";
-      if (result.roundOver.winnerId) {
-        const winner = room.players.find(p => p.id === result.roundOver.winnerId);
-        io.to(room.code).emit("game_log", { key: "dk_win", params: { player: winner?.name || "Người chơi" } });
-      }
-      for (const p of room.players) {
-        p.score = (p.score || 0) + (result.roundOver.scoreDelta[p.id] || 0);
-        p.ready = false;
-      }
-    }
-    broadcastDoiKhang(room);
-  });
-
-  socket.on("leave_room", () => {
-    if (!current) return;
-    current.room.players = current.room.players.filter(p => p.id !== current.playerId);
-    socket.leave(current.room.code);
-    if (!current.room.players.length) rooms.delete(current.room.code); else broadcastDoiKhang(current.room);
-    current = null;
-  });
-
-  socket.on("room:join", ({ code, name, playerId }, ack) => {
-    const room = rooms.get(String(code || "").toUpperCase());
-    if (!room) return ack?.({ error: "roomNotFound" });
-
-    const me = room.players.find(p => p.id === playerId);
-    if (me) {
-      me.socketId = socket.id;
-      me.connected = true;
-      if (room.timer) { clearTimeout(room.timer); room.timer = null; }
-    } else if (room.players.length >= 2) {
-      return ack?.({ error: "roomFull" });
-    } else {
-      room.players.push({ id: playerId, name, socketId: socket.id, ready: false, connected: true });
-    }
-    socket.join(room.code);
-    current = { room, playerId };
-    ack?.({ ok: true, code: room.code });
+    if (room.players.length === MAX_PLAYERS && room.players.every((p) => p.ready)) startGame(room);
     broadcast(room);
   });
 
-  socket.on("room:ready", ({ ready }) => {
-    if (!current) return;
-    const p = current.room.players.find(x => x.id === current.playerId);
-    if (p) p.ready = Boolean(ready);
-    broadcast(current.room);
+  socket.on("game_action", (payload) => {
+    const cur = socket.data.current;
+    if (!cur) return;
+    const room = cur.room;
+    if (room.status !== "playing" || !room.gameState || !payload || typeof payload !== "object") {
+      return socket.emit("game_error", { key: "invalidMove" });
+    }
+
+    let result;
+    try {
+      result = GAME_MODULES[room.game].handleAction(room.gameState, cur.playerId, payload, hooksFor(room));
+    } catch (err) {
+      console.error(`[${room.game}] handleAction lỗi:`, err);
+      return socket.emit("game_error", { key: "invalidMove" });
+    }
+
+    if (result?.error) return socket.emit("game_error", { key: result.error, params: result.params });
+
+    if (!LOGS_VIA_HOOK.has(room.game)) emitLogs(room, result?.logs);
+    settleRound(room, result);
+    broadcast(room);
   });
 
-  socket.on("room:start", (_data, ack) => {
-    if (!current) return;
-    const room = current.room;
-    if (room.players.length !== 2) return ack?.({ error: "needSecondPlayer" });
-    if (!room.players.every(p => p.ready)) return ack?.({ error: "needBothReady" });
-    room.gameModule = GAME_MODULES[room.game] || null;
-    room.started = true;
-    // TODO: tạo ván bằng games/tienlen.js hoặc games/meonno.js
-    broadcast(room);
-    ack?.({ ok: true });
-  });
+  socket.on("leave_room", () => leaveCurrent(socket));
 
   socket.on("disconnect", () => {
-    if (!current) return;
-    const { room, playerId } = current;
-    const p = room.players.find(x => x.id === playerId);
+    const cur = socket.data.current;
+    if (!cur) return;
+    const { room, playerId } = cur;
+    const p = room.players.find((x) => x.id === playerId);
     if (!p || p.socketId !== socket.id) return;
+
     p.connected = false;
     broadcast(room);
-    room.timer = setTimeout(() => {
-      room.started = false;
-      room.players.forEach(x => (x.ready = false));
-      io.to(room.code).emit("game:cancelled");
-      if (room.game === "doikhang") { room.status = "lobby"; room.gameState = null; }
-      // nếu không ai còn kết nối thì xóa phòng
-      if (room.players.every(x => !x.connected)) rooms.delete(room.code);
-      else { broadcast(room); broadcastDoiKhang(room); }
-    }, GRACE_MS);
+    startGrace(room);
   });
 });
 
-server.listen(process.env.PORT || 3000, () => console.log("Server chạy"));
+if (require.main === module) {
+  server.listen(process.env.PORT || 3000, () => console.log("Server chạy"));
+}
+
+module.exports = { app, server, io, rooms };

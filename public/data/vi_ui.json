@@ -11,7 +11,15 @@
     "howToPlay": "Luật chơi",
     "close": "Đóng",
     "leaveRoom": "Rời phòng",
-    "copyCode": "Sao chép mã phòng"
+    "copyCode": "Sao chép mã phòng",
+    "endTurn": "Kết thúc lượt",
+    "summon": "Triệu hồi",
+    "cast": "Dùng phép",
+    "setTrap": "Úp bẫy",
+    "attack": "Tấn công",
+    "attackHero": "Tấn công tướng",
+    "chooseHero": "Chọn tướng",
+    "discard": "Bỏ lá này"
   },
   "status": {
     "waitingOpponent": "Đang chờ người thứ 2 vào phòng...",
@@ -23,7 +31,12 @@
     "mn_nopeWindow": "Cơ hội dùng Chặn Đứng: còn {seconds}s...",
     "mn_reinsertPrompt": "Chọn vị trí bí mật để giấu lại Mèo Nổ vào chồng rút.",
     "mn_turnsLeft": "Số lượt phải đi: {count}",
-    "reconnectCountdown": "Đối thủ mất kết nối. Tự động hủy ván sau {seconds}s..."
+    "reconnectCountdown": "Đối thủ mất kết nối. Tự động hủy ván sau {seconds}s...",
+    "dk_points": "Điểm triệu hồi: {points}/8",
+    "dk_discard": "Bạn có quá nhiều bài, hãy chọn {count} lá để bỏ.",
+    "dk_pickTarget": "Chọn mục tiêu (ô viền vàng).",
+    "dk_pickLane": "Chọn làn trống để triệu hồi.",
+    "dk_enemyDiscarding": "Đối thủ đang chọn bài để bỏ..."
   },
   "errors": {
     "roomFull": "Phòng đã đầy (tối đa 2 người chơi).",
@@ -42,7 +55,9 @@
     "invalidGame": "Trò chơi này chưa được hỗ trợ.",
     "dk_invalidTarget": "Mục tiêu không hợp lệ hoặc không thể chọn.",
     "dk_notEnoughPoints": "Bạn không đủ điểm triệu hồi.",
-    "dk_noLegalTarget": "Không có mục tiêu hợp lệ; hiệu ứng không thể dùng."
+    "dk_noLegalTarget": "Không có mục tiêu hợp lệ; hiệu ứng không thể dùng.",
+    "wrongGame": "Mã phòng này thuộc một trò chơi khác. Hãy chọn đúng trò ở sảnh nhé!",
+    "opponentLeft": "Đối thủ đã rời phòng."
   },
   "logs": {
     "tl_firstTurn": "✨ {player} có lá nhỏ nhất và được đánh trước.",
@@ -68,7 +83,17 @@
     "mn_exploded": "💥 BÙM! {player} không có Gỡ Bom và đã nổ tung!",
     "mn_nope": "🛑 {player} tung Chặn Đứng, vô hiệu hóa hành động vừa rồi!",
     "mn_nopeNoped": "⚡ {player} dùng Chặn Đứng để phản lại lá Chặn Đứng trước đó!",
-    "mn_win": "👑 {player} là người sống sót cuối cùng và chiến thắng!"
-    ,"dk_summon": "🛡️ {player} triệu hồi {card}.","dk_cast": "✨ {player} dùng một phép.","dk_attack": "⚔️ {player} tấn công!","dk_unitDies": "💥 {card} đã bị hạ.","dk_win": "🏆 {player} chiến thắng Đối Kháng!"
+    "mn_win": "👑 {player} là người sống sót cuối cùng và chiến thắng!",
+    "dk_summon": "🛡️ {player} triệu hồi {card}.",
+    "dk_cast": "✨ {player} dùng một phép.",
+    "dk_attack": "⚔️ {player} tấn công!",
+    "dk_unitDies": "💥 {card} đã bị hạ.",
+    "dk_win": "🏆 {player} chiến thắng Đối Kháng!",
+    "mn_lostLife": "💔 {player} mất 1 tim, còn {lives} tim.",
+    "mn_steal": "🖐️ {player} cướp 1 lá bài ngẫu nhiên từ {opponent}.",
+    "mn_stealEmpty": "🖐️ {player} định cướp bài nhưng {opponent} không còn lá nào.",
+    "mn_swapEnds": "🔃 {player} đảo lá trên cùng với lá dưới đáy chồng rút.",
+    "mn_heal": "💖 {player} hồi 1 tim (còn {lives} tim).",
+    "dk_draw": "🤝 Hai tướng cùng gục, ván hòa!"
   }
 }

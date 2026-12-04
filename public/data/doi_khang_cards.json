@@ -1,6 +1,6 @@
 {
   "meta": {
-    "rules": {"heroHp":20,"lanes":4,"startingHand":6,"maxHand":8,"maxPoints":8,"maxTraps":2,"deckOutDamage":2},
+    "rules": {"heroHp":20,"heroArmorRandom":[2,6],"lanes":4,"startHand":6,"maxHand":8,"summonPointsCap":8,"secondPlayerFirstTurnBonusPoints":1,"maxTraps":2,"fatigueDamageOnReshuffle":2},
     "keywords": {"lao":"Có thể tấn công ngay trong lượt được triệu hồi.","giap":"Mỗi lần nhận sát thương giảm X (tối thiểu 0).","chi_mang":"Đơn vị bị gây sát thương lớn hơn 0 sẽ bị tiêu diệt.","xuyen":"Sát thương dư khi hạ đơn vị được chuyển vào tướng địch."},
     "factions": {"long":"🐉","linh":"✨","tho":"🌿","hoa":"🔥","bong":"🌑"}
   },

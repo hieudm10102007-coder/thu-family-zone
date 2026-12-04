@@ -68,6 +68,10 @@
 }
 
 /* Base Reset & Typography */
+[hidden] {
+  display: none !important;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -596,14 +600,6 @@ body {
 @keyframes dk-turn-sweep { 10%{left:50%;transform:translateX(-50%)}75%{left:50%;transform:translateX(-50%)}100%{left:110%;} }
 @media(max-width:420px) { .dk-table{padding:.32rem;gap:.35rem}.dk-lanes{gap:.22rem}.dk-lane{min-height:76px;padding:.14rem}.dk-card{min-height:68px;font-size:.62rem}.dk-hand{gap:.24rem}.dk-hand .dk-card{flex-basis:68px;min-height:94px}.dk-art{height:32px}.dk-room-controls .btn{padding:.35rem .48rem;font-size:.7rem}.dk-hero{padding:.4rem .5rem}.dk-table .status-bar{font-size:.68rem} }
 @media(prefers-reduced-motion:reduce) { .theme-doikhang *, .theme-doikhang *::before,.theme-doikhang *::after { animation:none!important;scroll-behavior:auto!important;transition:none!important; } }
-from pathlib import Path
-p=Path('public/js/doikhang_client.js');s=p.read_text(encoding='utf-8-sig')
-s=s.replace("if(gs().phase!=='main')return {reason:'disabled',reasonText:'Chưa tới lượt bạn'};", "if(gs().phase!=='main')return {reason:'disabled',reasonText:'Chưa thể đánh bài lúc này'};")
-s=s.replace("e.className=`dk-card ${c.faction||''} ${extra}`;", "e.className=`dk-card ${c.faction||''} ${Number(c.cost)>=5?'high-cost':''} ${extra}`;")
-s=s.replace("for(const [side,a,b] of [['my',bme,ame],['enemy',before.opponent||{},after.opponent||{}]])if(a.hp!==b.hp)floatNumber($(`#${side}-hero`),b.hp-a.hp);", "for(const [side,a,b] of [['my',bme,ame],['enemy',before.opponent||{},after.opponent||{}]]){const hit=(b.hp??0)-(a.hp??0)+(b.armor??0)-(a.armor??0);if(hit)floatNumber($(`#${side}-hero`),hit);if((a.trapCount||0)>(b.trapCount||0))$(`#${side}-hero`).classList.add('dk-trap-flip');}for(const uid of attackedUids){const attacker=[...document.querySelectorAll('#my-lanes .dk-card')].find(e=>e.dataset.uid===uid);if(attacker)attacker.classList.add('dk-attacking');}")
-p.write_text(s,encoding='utf-8')
-PY
-@'
 .dk-card.high-cost { border-width:4px; }
 .dk-summoned::after { content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse,#d9fff099,transparent 68%);animation:dk-dust .55s ease-out both; }
 .dk-attacking { animation:dk-lunge .4s ease-in-out; }

@@ -18,6 +18,7 @@ let ui = null;
 let meta = null;
 let roomCode = null;
 let latest = null;
+let cardDefs = new Map();
 
 // Thao tác đang dở: { kind: 'summon' | 'cast' | 'attack', card, target, attackLane, step }
 let pending = null;
@@ -97,6 +98,30 @@ function launchConfetti() {
    Khởi tạo & kết nối
    ========================================================================== */
 
+/* Server chỉ gửi id/uid; tên, chi phí, loại lá... được ghép từ doi_khang_cards.json. */
+function withDef(c) {
+  if (!c) return c;
+  const def = cardDefs.get(c.id);
+  return def ? { ...def, ...c } : c;
+}
+
+function hydrateState(state) {
+  const gs = state?.gameState;
+  if (!gs) return;
+  for (const side of [gs.me, gs.opponent]) {
+    if (!side) continue;
+    if (side.hand) side.hand = side.hand.map(withDef);
+    if (side.lanes) side.lanes = side.lanes.map((u) => (u ? withDef(u) : u));
+    if (side.graveyard) side.graveyard = side.graveyard.map(withDef);
+    if (side.traps) {
+      side.traps = side.traps.map((t) => {
+        const card = withDef(t.card || t);
+        return { ...t, card, trigger: t.trigger || card.trigger };
+      });
+    }
+  }
+}
+
 async function init() {
   const [loadedUi, data] = await Promise.all([
     loadUiText(),
@@ -104,6 +129,7 @@ async function init() {
   ]);
   ui = loadedUi;
   meta = data.meta;
+  cardDefs = new Map((data.cards || []).map((c) => [c.id, c]));
 
   await initRulesModal();
   initMusic();
@@ -164,6 +190,7 @@ function bindSocketEvents() {
   });
 
   socket.on('room_state', (state) => {
+    hydrateState(state);
     latest = state;
     if (typeof state.serverTime === 'number') clockOffset = state.serverTime - Date.now();
     render();
@@ -286,7 +313,7 @@ function cardView(c, onClick, extra = '') {
   el.className = `dk-card ${c.faction || ''} ${extra}`.trim();
   el.type = 'button';
   el.innerHTML = `
-    <img src="/cards/${encodeURIComponent(c.id)}.png" alt="" onerror="this.remove()">
+    <img src="/cards/${encodeURIComponent(c.id)}.webp" alt="" onerror="this.remove()">
     <span class="dk-fallback">${factionEmoji(c.faction)}</span>
     <b>${esc(c.name)}</b>
     <small>⚡${c.cost}</small>
@@ -541,7 +568,7 @@ function inspectCard(c, zone) {
 
   $('inspect-content').innerHTML = `
     <article class="dk-inspect ${c.faction || ''}">
-      <img src="/cards/${encodeURIComponent(c.id)}.png" alt="" onerror="this.remove()">
+      <img src="/cards/${encodeURIComponent(c.id)}.webp" alt="" onerror="this.remove()">
       <span class="dk-fallback dk-inspect-fallback">${factionEmoji(c.faction)}</span>
       <h2>${esc(c.name)}</h2>
       <p>${esc(c.faction || '')} · ${typeText} · ⚡${c.cost}</p>
